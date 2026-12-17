@@ -1,0 +1,80 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing tag to publish
+        required: true
+        default: v1.0.0
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: pace-fuel/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies and build web app
+        working-directory: pace-fuel
+        run: npm ci && npm run build
+
+      - name: Sync Capacitor Android project
+        working-directory: pace-fuel
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: pace-fuel/android
+        run: ./gradlew assembleDebug
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk_path="pace-fuel/android/app/build/outputs/apk/debug/app-debug.apk"
+          notes_path="$(mktemp)"
+
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+            -f "tag_name=${RELEASE_TAG}" \
+            --jq .body > "$notes_path"
+
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "PaceFuel ${RELEASE_TAG}" \
+              --notes-file "$notes_path"
+            gh release upload "$RELEASE_TAG" "${apk_path}#pace-fuel.apk" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          else
+            gh release create "$RELEASE_TAG" "${apk_path}#pace-fuel.apk" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "PaceFuel ${RELEASE_TAG}" \
+              --notes-file "$notes_path"
+          fi
