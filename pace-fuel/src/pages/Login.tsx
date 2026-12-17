@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { LogIn, Zap, Target, Activity, Trophy, UserCircle, Mail, KeyRound, Wifi, Sparkles } from 'lucide-react';
+import { LogIn, Zap, Target, Activity, Trophy, UserCircle, Mail, KeyRound, Wifi, Sparkles, ChevronDown } from 'lucide-react';
 import {
   auth,
   googleProvider,
@@ -29,6 +29,7 @@ export default function Login() {
   const [geminiKeyInput, setGeminiKeyInput] = React.useState('');
   const [geminiStatus, setGeminiStatus] = React.useState<string | null>(null);
   const [geminiKeySource, setGeminiKeySource] = React.useState(getGeminiKeySource());
+  const [showAiSetup, setShowAiSetup] = React.useState(false);
 
   React.useEffect(() => {
     if (getGeminiKeySource() === 'stored') {
@@ -157,89 +158,82 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-surface flex flex-col md:flex-row">
-      {/* Left Side: Visual & Brand */}
-      <div className="relative w-full md:w-1/2 h-[30vh] md:h-screen bg-[#111] overflow-hidden shrink-0">
+      {/* Left Side: Visual & Brand (Sticky full-height on desktop) */}
+      <div className="relative w-full md:w-1/2 h-[26vh] md:h-screen md:sticky md:top-0 bg-[#111] overflow-hidden shrink-0">
         <motion.div 
           initial={{ scale: 1.05, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 1.5, ease: "easeOut" }}
+          transition={{ duration: 1.2, ease: "easeOut" }}
           className="absolute inset-0"
         >
           <img 
             src="https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?auto=format&fit=crop&q=80&w=1200" 
             alt="Elite Fueling" 
-            className="w-full h-full object-cover opacity-70 grayscale-[0.2]"
+            className="w-full h-full object-cover opacity-75 grayscale-[0.15]"
             referrerPolicy="no-referrer"
             loading="eager"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#111] via-[#111]/40 to-transparent" />
         </motion.div>
 
-        <div className="absolute inset-0 p-6 md:p-16 flex flex-col justify-end">
+        <div className="absolute inset-0 p-5 md:p-12 lg:p-14 flex flex-col justify-end">
           <motion.div
-            initial={{ x: -30, opacity: 0 }}
+            initial={{ x: -24, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
-            transition={{ delay: 0.3, duration: 0.8 }}
+            transition={{ delay: 0.2, duration: 0.7 }}
           >
             <img
               src="/app-logo.png"
               alt="Pace Fuel logo"
-              className="mb-4 h-16 w-16 rounded-[1.35rem] object-cover border border-white/20 shadow-2xl shadow-black/40 md:mb-6 md:h-20 md:w-20"
+              className="mb-3 h-12 w-12 rounded-2xl object-cover border border-white/20 shadow-2xl shadow-black/40 md:mb-5 md:h-16 md:w-16"
             />
-            <p className="font-label text-primary text-[10px] md:text-sm font-bold uppercase tracking-[0.4em] mb-2 md:mb-4">
+            <p className="font-label text-primary text-[10px] md:text-xs font-bold uppercase tracking-[0.35em] mb-1.5 md:mb-3">
               The Athlete's Edge
             </p>
-            <h1 className="font-headline text-5xl md:text-8xl font-black text-white italic leading-[0.85] tracking-tighter mb-4 md:mb-8">
+            <h1 className="font-headline text-4xl md:text-7xl font-black text-white italic leading-[0.88] tracking-tighter mb-3 md:mb-6">
               PACE<br />FUEL
             </h1>
-            <div className="flex items-center gap-3 md:gap-4 text-white/80 font-body text-xs md:text-base bg-white/10 backdrop-blur-md p-3 md:p-4 rounded-xl md:rounded-2xl border border-white/10 w-fit">
-              <Trophy className="w-4 h-4 md:w-5 md:h-5 text-primary shrink-0" />
+            <div className="hidden sm:flex items-center gap-3 text-white/85 font-body text-xs md:text-sm bg-white/10 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-white/10 w-fit">
+              <Trophy className="w-4 h-4 text-primary shrink-0" />
               <span className="font-medium">Optimized for 10,000+ Elite Athletes</span>
             </div>
           </motion.div>
         </div>
       </div>
 
-      {/* Right Side: Action & Features */}
-      <div className="w-full md:w-1/2 flex flex-col justify-center p-6 md:p-24 bg-background relative overflow-y-auto">
-        <div className="max-w-md mx-auto w-full space-y-8 md:space-y-12 z-10">
-          <div className="space-y-2 md:space-y-3">
-            <h2 className="font-headline text-3xl md:text-4xl font-black text-on-surface tracking-tight">
+      {/* Right Side: Feature Highlights + Clean Login */}
+      <div className="w-full md:w-1/2 min-h-[74vh] md:min-h-screen flex flex-col justify-center px-5 py-6 md:px-10 lg:px-16 md:py-8 bg-background relative">
+        <div className="max-w-md mx-auto w-full space-y-5 z-10">
+          <div className="space-y-1">
+            <h2 className="font-headline text-2xl md:text-3xl font-black text-on-surface tracking-tight">
               Start Your Engine
             </h2>
-            <p className="text-outline font-body text-base md:text-lg">
-              Join the elite community of athletes fueling for peak performance.
+            <p className="text-outline font-body text-sm">
+              Fueling, training, and recovery in one system.
             </p>
           </div>
 
-          <div className="space-y-4 md:space-y-6">
+          {/* Compact 3 Feature Points Above Login */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {features.map((feature, i) => (
-              <motion.div 
+              <div
                 key={i}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5 + i * 0.1 }}
-                className="flex gap-4 md:gap-5 group items-start"
+                className="flex sm:flex-col items-center sm:items-start gap-2.5 sm:gap-1.5 p-3 rounded-2xl bg-surface-container-low border border-surface-container"
               >
-                <div className="p-3 md:p-4 bg-surface-container rounded-xl md:rounded-2xl text-primary group-hover:bg-primary group-hover:text-on-primary transition-colors duration-300 shadow-sm shrink-0">
-                  <feature.icon className="w-5 h-5 md:w-6 md:h-6" />
+                <div className="p-2 bg-primary/10 rounded-xl text-primary shrink-0">
+                  <feature.icon className="w-4 h-4" />
                 </div>
-                <div className="pt-1">
-                  <p className="font-headline font-bold text-on-surface text-base md:text-lg">{feature.text}</p>
-                  <p className="text-xs md:text-sm text-outline font-body leading-relaxed mt-1">{feature.sub}</p>
+                <div className="min-w-0">
+                  <p className="font-headline font-bold text-on-surface text-xs leading-tight">{feature.text}</p>
+                  <p className="text-[11px] text-outline font-body leading-snug mt-0.5 line-clamp-2">{feature.sub}</p>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.8 }}
-            className="pt-6 md:pt-8 space-y-4 border-t border-surface-container pb-8 md:pb-0"
-          >
+          <div className="space-y-3.5 pt-2 border-t border-surface-container">
             {error && (
-              <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-500 text-sm font-body text-center shadow-sm">
+              <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-500 text-xs font-body text-center shadow-sm">
                 {error}
               </div>
             )}
@@ -248,144 +242,149 @@ export default function Login() {
               type="button"
               onClick={handleDemoLogin}
               disabled={isLoading}
-              className="w-full bg-on-surface text-white font-headline font-bold py-4 px-5 rounded-2xl flex items-center justify-between shadow-lg hover:bg-primary transition-all duration-300 disabled:opacity-70"
+              className="w-full bg-on-surface text-white font-headline font-bold py-3.5 px-4 rounded-2xl flex items-center justify-between shadow-md hover:bg-primary transition-all duration-300 disabled:opacity-70"
             >
               <span className="flex items-center gap-3">
-                <Sparkles className="w-5 h-5 text-primary" />
+                <Sparkles className="w-4 h-4 text-primary shrink-0" />
                 <span className="text-left">
-                  <span className="block text-base leading-tight">Launch Demo Athlete</span>
+                  <span className="block text-sm leading-tight">Launch Demo Athlete</span>
                   <span className="block text-[11px] font-body font-normal text-white/75">
-                    {isFirebaseConfigured ? 'Instant local preview with sample Indian meals & workouts' : 'Local Device Mode — works offline with full tracking'}
+                    {isFirebaseConfigured ? 'Instant preview with sample Indian meals & workouts' : 'Local Device Mode — works offline'}
                   </span>
                 </span>
               </span>
-              <span className="text-xs uppercase tracking-widest font-label bg-white/15 px-2.5 py-1 rounded-full">
+              <span className="text-[10px] uppercase tracking-widest font-label bg-white/15 px-2.5 py-1 rounded-full shrink-0">
                 Instant
               </span>
             </button>
 
-            <div className="p-4 rounded-2xl border border-surface-container bg-surface-container-low space-y-3">
-              <div className="flex items-start gap-3">
-                <Wifi className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                <div className="space-y-1">
-                  <p className="font-headline font-bold text-on-surface text-sm">Online Setup</p>
-                  <p className="text-xs text-outline font-body leading-relaxed">
-                    Firebase login in the APK works best with `Email/Password` or `Anonymous` enabled in Firebase Console. Google popup login is web-only for now.
-                  </p>
-                  <p className="text-xs text-outline font-body leading-relaxed">
-                    Gemini AI needs a real Gemini API key to answer online. `APP_URL` is not needed for the Android APK, and example text like `MY_GEMINI_API_KEY` will not work.
-                  </p>
-                </div>
-              </div>
-              <div className="text-[10px] uppercase tracking-widest font-bold text-primary">
-                AI Status: {geminiKeySource === 'stored' ? 'Stored On Device' : geminiKeySource === 'bundled' ? 'Bundled In Build' : 'Offline Fallback'}
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="password"
-                  placeholder="Paste Gemini API key"
-                  value={geminiKeyInput}
-                  onChange={(e) => setGeminiKeyInput(e.target.value)}
-                  className="flex-1 p-4 rounded-2xl bg-surface border border-surface-container focus:border-primary focus:ring-1 focus:ring-primary outline-none font-body text-on-surface"
+            <form onSubmit={handleEmailAuth} className="space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input 
+                  type="email" 
+                  placeholder="Email address" 
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-4 py-3 rounded-2xl bg-surface-container-low border border-surface-container focus:border-primary focus:ring-1 focus:ring-primary outline-none font-body text-sm text-on-surface"
                 />
-                <button
-                  type="button"
-                  onClick={handleSaveGeminiKey}
-                  className="px-4 py-3 rounded-2xl bg-primary text-on-primary font-headline font-bold shadow-sm"
-                >
-                  <KeyRound className="w-4 h-4" />
-                </button>
+                <input 
+                  type="password" 
+                  placeholder="Password" 
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-4 py-3 rounded-2xl bg-surface-container-low border border-surface-container focus:border-primary focus:ring-1 focus:ring-primary outline-none font-body text-sm text-on-surface"
+                />
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[11px] text-outline font-body leading-relaxed">
-                  {geminiStatus || 'Stored only on this device. Clear it anytime.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={handleClearGeminiKey}
-                  className="text-[10px] text-outline hover:text-primary transition-colors font-bold uppercase tracking-wider"
-                >
-                  Clear Key
-                </button>
-              </div>
-            </div>
-
-            <form onSubmit={handleEmailAuth} className="space-y-3">
-              <input 
-                type="email" 
-                placeholder="Email address" 
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full p-4 rounded-2xl bg-surface-container-low border border-surface-container focus:border-primary focus:ring-1 focus:ring-primary outline-none font-body text-on-surface"
-              />
-              <input 
-                type="password" 
-                placeholder="Password" 
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full p-4 rounded-2xl bg-surface-container-low border border-surface-container focus:border-primary focus:ring-1 focus:ring-primary outline-none font-body text-on-surface"
-              />
               <button 
                 type="submit"
                 disabled={isLoading}
-                className="w-full bg-primary text-on-primary font-headline font-bold py-4 rounded-2xl flex items-center justify-center gap-3 shadow-xl hover:opacity-90 transition-all duration-300 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="w-full bg-primary text-on-primary font-headline font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2.5 shadow-lg shadow-primary/20 hover:opacity-90 transition-all duration-300 disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 {isLoading ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : (
                   <>
-                    <Mail className="w-5 h-5" />
-                    <span className="text-lg">{isSignUp ? "Create Account" : "Sign In with Email"}</span>
+                    <Mail className="w-4 h-4" />
+                    <span className="text-sm">{isSignUp ? "Create Account" : "Sign In with Email"}</span>
                   </>
                 )}
               </button>
             </form>
 
-            <div className="text-center">
+            <div className="flex items-center justify-between text-xs">
               <button 
                 type="button"
                 onClick={() => setIsSignUp(!isSignUp)}
-                className="text-xs text-outline hover:text-primary transition-colors font-bold uppercase tracking-wider"
+                className="text-outline hover:text-primary transition-colors font-bold uppercase tracking-wider text-[11px]"
               >
                 {isSignUp ? "Already have an account? Sign In" : "Need an account? Sign Up"}
               </button>
-            </div>
-
-            <div className="relative flex items-center py-2">
-              <div className="flex-grow border-t border-surface-container"></div>
-              <span className="flex-shrink-0 mx-4 text-outline text-[10px] uppercase tracking-widest font-bold">Or</span>
-              <div className="flex-grow border-t border-surface-container"></div>
+              <span className="text-outline text-[10px] uppercase tracking-widest font-bold">or continue with</span>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <button 
+                type="button"
                 onClick={handleLogin}
                 disabled={isLoading || isNativePlatform}
-                className="w-full bg-on-surface text-white font-headline font-bold py-3 rounded-2xl flex items-center justify-center gap-2 shadow-sm hover:bg-primary hover:shadow-primary/20 transition-all duration-300 group disabled:opacity-70 disabled:cursor-not-allowed"
+                className="w-full bg-surface-container-low border border-surface-container text-on-surface font-headline font-bold py-3 rounded-2xl flex items-center justify-center gap-2 hover:bg-primary hover:text-on-primary hover:border-primary transition-all duration-300 group disabled:opacity-70 disabled:cursor-not-allowed"
               >
-                <LogIn className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                <LogIn className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                 <span className="text-sm">{isNativePlatform ? 'Google (Web)' : 'Google'}</span>
               </button>
 
               <button 
+                type="button"
                 onClick={handleGuestLogin}
                 disabled={isLoading}
-                className="w-full bg-transparent border-2 border-surface-container text-on-surface font-headline font-bold py-3 rounded-2xl flex items-center justify-center gap-2 hover:bg-surface-container transition-all duration-300 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="w-full bg-surface-container-low border border-surface-container text-on-surface font-headline font-bold py-3 rounded-2xl flex items-center justify-center gap-2 hover:bg-surface-container transition-all duration-300 disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 <UserCircle className="w-4 h-4" />
                 <span className="text-sm">Guest</span>
               </button>
             </div>
 
-            <p className="text-[10px] text-center mt-6 text-outline font-label uppercase tracking-widest font-bold">
-              Secure Athlete Authentication
-            </p>
-          </motion.div>
+            {/* Collapsible Optional Gemini AI Setup */}
+            <div className="rounded-2xl border border-surface-container bg-surface-container-low overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowAiSetup(!showAiSetup)}
+                className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-surface/60 transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <Wifi className="w-4 h-4 text-primary" />
+                  <span className="font-headline font-bold text-xs text-on-surface">
+                    Gemini AI Setup (Optional)
+                  </span>
+                  <span className="text-[9px] uppercase tracking-widest font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                    {geminiKeySource === 'stored' ? 'Device Key' : geminiKeySource === 'bundled' ? 'Bundled' : 'Offline Mode'}
+                  </span>
+                </span>
+                <ChevronDown className={`w-4 h-4 text-outline transition-transform ${showAiSetup ? 'rotate-180' : ''}`} />
+              </button>
+
+              {showAiSetup && (
+                <div className="px-4 pb-4 pt-1 space-y-2.5 border-t border-surface-container">
+                  <p className="text-[11px] text-outline font-body leading-relaxed">
+                    Paste a Gemini API key from Google AI Studio to enable live AI food photo analysis &amp; coaching. Stored only on this device.
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      placeholder="Paste Gemini API key"
+                      value={geminiKeyInput}
+                      onChange={(e) => setGeminiKeyInput(e.target.value)}
+                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-surface border border-surface-container focus:border-primary focus:ring-1 focus:ring-primary outline-none font-body text-xs text-on-surface"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveGeminiKey}
+                      className="px-3.5 py-2.5 rounded-xl bg-primary text-on-primary font-headline font-bold shadow-sm"
+                    >
+                      <KeyRound className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[10px] text-outline font-body">
+                      {geminiStatus || 'Clear it anytime.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleClearGeminiKey}
+                      className="text-[10px] text-outline hover:text-primary transition-colors font-bold uppercase tracking-wider shrink-0"
+                    >
+                      Clear Key
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Decorative Element */}
         <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none hidden md:block">
-          <Zap className="w-96 h-96 text-primary" />
+          <Zap className="w-72 h-72 text-primary" />
         </div>
       </div>
     </div>

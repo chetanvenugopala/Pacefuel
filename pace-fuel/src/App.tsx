@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { auth, db, doc, onSnapshot, onAuthStateChanged } from './firebase';
+import { auth, db, doc, getDoc, onSnapshot, onAuthStateChanged } from './firebase';
 import type { User } from 'firebase/auth';
 
 const loadLayout = () => import('./components/Layout');
@@ -37,8 +37,9 @@ const APP_PRELOADERS = [
   loadStrategy,
 ];
 
-const MIN_BOOT_SCREEN_MS = 350;
-const AUTH_RESOLUTION_TIMEOUT_MS = 15000;
+const MIN_BOOT_SCREEN_MS = 250;
+const AUTH_RESOLUTION_TIMEOUT_MS = 2500;
+const PROFILE_CHECK_TIMEOUT_MS = 1800;
 
 function schedulePrefetch(importers: Array<() => Promise<unknown>>) {
   if (typeof window === 'undefined') {
@@ -135,10 +136,50 @@ export default function App() {
       }
 
       if (user) {
-        unsubProfile = onSnapshot(doc(db, 'users', user.uid), (doc) => {
-          setHasProfile(doc.exists());
+        const cachedProfileKey = `pacefuel_has_profile_${user.uid}`;
+        const cachedHasProfile =
+          typeof window !== 'undefined' ? window.localStorage.getItem(cachedProfileKey) : null;
+
+        if (cachedHasProfile === 'true') {
+          setHasProfile(true);
+          finishLoading();
+        } else if (cachedHasProfile === 'false') {
+          setHasProfile(false);
+          finishLoading();
+        }
+
+        // Fast fallback so new users land on /setup immediately instead of waiting 15s
+        const profileTimeout = window.setTimeout(() => {
+          if (!settled) {
+            setHasProfile((prev) => (prev === null ? false : prev));
+            finishLoading();
+          }
+        }, PROFILE_CHECK_TIMEOUT_MS);
+
+        getDoc(doc(db, 'users', user.uid))
+          .then((snap) => {
+            window.clearTimeout(profileTimeout);
+            const exists = snap.exists();
+            if (typeof window !== 'undefined') {
+              window.localStorage.setItem(cachedProfileKey, String(exists));
+            }
+            setHasProfile(exists);
+            finishLoading();
+          })
+          .catch(() => {
+            window.clearTimeout(profileTimeout);
+          });
+
+        unsubProfile = onSnapshot(doc(db, 'users', user.uid), (snap) => {
+          window.clearTimeout(profileTimeout);
+          const exists = snap.exists();
+          if (typeof window !== 'undefined') {
+            window.localStorage.setItem(cachedProfileKey, String(exists));
+          }
+          setHasProfile(exists);
           finishLoading();
         }, (error) => {
+          window.clearTimeout(profileTimeout);
           console.error('Error checking profile:', error);
           setHasProfile(false);
           finishLoading();
