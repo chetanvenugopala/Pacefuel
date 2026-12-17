@@ -158,8 +158,8 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-surface flex flex-col md:flex-row">
-      {/* Left Side: Visual & Brand (Sticky full-height on desktop) */}
-      <div className="relative w-full md:w-1/2 h-[26vh] md:h-screen md:sticky md:top-0 bg-[#111] overflow-hidden shrink-0">
+      {/* Left Side: Visual & Brand (Compact top banner on mobile, sticky full-height on desktop) */}
+      <div className="relative w-full md:w-1/2 h-[18vh] min-h-[130px] md:h-screen md:sticky md:top-0 bg-[#111] overflow-hidden shrink-0">
         <motion.div 
           initial={{ scale: 1.05, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
@@ -176,24 +176,27 @@ export default function Login() {
           <div className="absolute inset-0 bg-gradient-to-t from-[#111] via-[#111]/40 to-transparent" />
         </motion.div>
 
-        <div className="absolute inset-0 p-5 md:p-12 lg:p-14 flex flex-col justify-end">
+        <div className="absolute inset-0 p-4 md:p-12 lg:p-14 flex flex-col justify-end">
           <motion.div
             initial={{ x: -24, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             transition={{ delay: 0.2, duration: 0.7 }}
+            className="flex md:block items-center gap-3"
           >
             <img
               src="/app-logo.png"
               alt="Pace Fuel logo"
-              className="mb-3 h-12 w-12 rounded-2xl object-cover border border-white/20 shadow-2xl shadow-black/40 md:mb-5 md:h-16 md:w-16"
+              className="h-11 w-11 rounded-2xl object-cover border border-white/20 shadow-2xl shadow-black/40 md:mb-5 md:h-16 md:w-16 shrink-0"
             />
-            <p className="font-label text-primary text-[10px] md:text-xs font-bold uppercase tracking-[0.35em] mb-1.5 md:mb-3">
-              The Athlete's Edge
-            </p>
-            <h1 className="font-headline text-4xl md:text-7xl font-black text-white italic leading-[0.88] tracking-tighter mb-3 md:mb-6">
-              PACE<br />FUEL
-            </h1>
-            <div className="hidden sm:flex items-center gap-3 text-white/85 font-body text-xs md:text-sm bg-white/10 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-white/10 w-fit">
+            <div>
+              <p className="font-label text-primary text-[9px] md:text-xs font-bold uppercase tracking-[0.35em] mb-0.5 md:mb-3">
+                The Athlete's Edge
+              </p>
+              <h1 className="font-headline text-2xl sm:text-3xl md:text-7xl font-black text-white italic leading-[0.9] tracking-tighter md:mb-6">
+                PACE <span className="md:hidden">FUEL</span><span className="hidden md:inline"><br />FUEL</span>
+              </h1>
+            </div>
+            <div className="hidden sm:flex items-center gap-3 text-white/85 font-body text-xs md:text-sm bg-white/10 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-white/10 w-fit mt-2">
               <Trophy className="w-4 h-4 text-primary shrink-0" />
               <span className="font-medium">Optimized for 10,000+ Elite Athletes</span>
             </div>
@@ -202,30 +205,30 @@ export default function Login() {
       </div>
 
       {/* Right Side: Feature Highlights + Clean Login */}
-      <div className="w-full md:w-1/2 min-h-[74vh] md:min-h-screen flex flex-col justify-center px-5 py-6 md:px-10 lg:px-16 md:py-8 bg-background relative">
-        <div className="max-w-md mx-auto w-full space-y-5 z-10">
-          <div className="space-y-1">
-            <h2 className="font-headline text-2xl md:text-3xl font-black text-on-surface tracking-tight">
+      <div className="w-full md:w-1/2 md:min-h-screen flex flex-col justify-start md:justify-center px-5 py-4 md:px-10 lg:px-16 md:py-8 bg-background relative">
+        <div className="max-w-md mx-auto w-full space-y-3.5 md:space-y-5 z-10">
+          <div className="space-y-0.5">
+            <h2 className="font-headline text-xl md:text-3xl font-black text-on-surface tracking-tight">
               Start Your Engine
             </h2>
-            <p className="text-outline font-body text-sm">
+            <p className="text-outline font-body text-xs md:text-sm">
               Fueling, training, and recovery in one system.
             </p>
           </div>
 
-          {/* Compact 3 Feature Points Above Login */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {/* Compact 3 Feature Points Above Login (3-col even on mobile so login stays visible!) */}
+          <div className="grid grid-cols-3 gap-2">
             {features.map((feature, i) => (
               <div
                 key={i}
-                className="flex sm:flex-col items-center sm:items-start gap-2.5 sm:gap-1.5 p-3 rounded-2xl bg-surface-container-low border border-surface-container"
+                className="flex flex-col items-start gap-1 p-2.5 md:p-3 rounded-xl md:rounded-2xl bg-surface-container-low border border-surface-container"
               >
-                <div className="p-2 bg-primary/10 rounded-xl text-primary shrink-0">
-                  <feature.icon className="w-4 h-4" />
+                <div className="p-1.5 md:p-2 bg-primary/10 rounded-lg md:rounded-xl text-primary shrink-0">
+                  <feature.icon className="w-3.5 h-3.5 md:w-4 md:h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="font-headline font-bold text-on-surface text-xs leading-tight">{feature.text}</p>
-                  <p className="text-[11px] text-outline font-body leading-snug mt-0.5 line-clamp-2">{feature.sub}</p>
+                  <p className="font-headline font-bold text-on-surface text-[11px] md:text-xs leading-tight">{feature.text}</p>
+                  <p className="hidden md:block text-[11px] text-outline font-body leading-snug mt-0.5 line-clamp-2">{feature.sub}</p>
                 </div>
               </div>
             ))}
