@@ -72,7 +72,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk_path="pace-fuel/android/app/build/outputs/apk/debug/app-debug.apk"
+          apk_release_path="${RUNNER_TEMP}/pace-fuel.apk"
           notes_path="$(mktemp)"
+          cp "$apk_path" "$apk_release_path"
 
           gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
             -f "tag_name=${RELEASE_TAG}" \
@@ -83,11 +85,11 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --title "PaceFuel ${RELEASE_TAG}" \
               --notes-file "$notes_path"
-            gh release upload "$RELEASE_TAG" "${apk_path}#pace-fuel.apk" \
+            gh release upload "$RELEASE_TAG" "$apk_release_path" \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
           else
-            gh release create "$RELEASE_TAG" "${apk_path}#pace-fuel.apk" \
+            gh release create "$RELEASE_TAG" "$apk_release_path" \
               --repo "$GITHUB_REPOSITORY" \
               --title "PaceFuel ${RELEASE_TAG}" \
               --notes-file "$notes_path"
