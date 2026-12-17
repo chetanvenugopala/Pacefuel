@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { auth, db, doc, onSnapshot } from './firebase';
+import { auth, db, doc, onSnapshot, onAuthStateChanged } from './firebase';
+import type { User } from 'firebase/auth';
 
 const loadLayout = () => import('./components/Layout');
 const loadDashboard = () => import('./pages/Dashboard');
@@ -37,7 +37,7 @@ const APP_PRELOADERS = [
   loadStrategy,
 ];
 
-const MIN_BOOT_SCREEN_MS = 4000;
+const MIN_BOOT_SCREEN_MS = 350;
 const AUTH_RESOLUTION_TIMEOUT_MS = 15000;
 
 function schedulePrefetch(importers: Array<() => Promise<unknown>>) {

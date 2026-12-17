@@ -18,6 +18,10 @@
   --color-surface-container-high: #e3ebdc;
   --color-surface-container-highest: #dee5d6;
   --color-outline: #707a6c;
+  --color-outline-variant: #c0c9b9;
+  --color-on-surface-variant: #40493d;
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
 }
 
 @layer base {

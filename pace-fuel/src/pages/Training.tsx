@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Dumbbell, Timer, Flame, PlusCircle, Loader2, Brain, Zap, CheckCircle2, History, Info, Activity } from 'lucide-react';
-import { db, auth, OperationType, handleFirestoreError } from '../firebase';
-import { collection, addDoc, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { Dumbbell, Timer, Flame, PlusCircle, Loader2, Brain, Zap, CheckCircle2, History, Info, Activity, Trash2 } from 'lucide-react';
+import { db, auth, OperationType, handleFirestoreError, collection, addDoc, query, where, onSnapshot, doc, updateDoc, deleteDoc } from '../firebase';
 import { UserProfile, ExerciseEntry } from '../types';
 import { generateExercisePlan, ExercisePlan } from '../services/aiService';
 import MuscleMap from '../components/MuscleMap';
@@ -56,7 +55,15 @@ export default function Training() {
     let interval: any;
     if (isTimerRunning && timer > 0) {
       interval = setInterval(() => {
-        setTimer((prev) => prev - 1);
+        setTimer((prev) => {
+          if (prev <= 1) {
+            if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+              navigator.vibrate?.([180, 80, 180]);
+            }
+            return 0;
+          }
+          return prev - 1;
+        });
       }, 1000);
     } else if (timer === 0) {
       setIsTimerRunning(false);
@@ -233,8 +240,8 @@ export default function Training() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {[30, 60, 90].map(s => (
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          {[30, 60, 90, 120].map(s => (
             <button 
               key={s}
               onClick={() => { setTimer(s); setIsTimerRunning(true); }}
@@ -570,6 +577,37 @@ export default function Training() {
           )}
         </AnimatePresence>
 
+        {/* 1-Tap Workout Split Templates */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {[
+            { label: 'Push Day', name: 'Bench Press + Shoulder Press', duration: 45, sets: 4, reps: 10, weight: 60, muscleGroup: 'chest' },
+            { label: 'Pull Day', name: 'Pull Ups + Barbell Row', duration: 45, sets: 4, reps: 10, weight: 55, muscleGroup: 'upper-back' },
+            { label: 'Leg Day', name: 'Squats + Romanian Deadlift', duration: 50, sets: 4, reps: 8, weight: 80, muscleGroup: 'quads' },
+            { label: '5K Tempo Run', name: '5K Tempo Run', duration: 28, sets: 1, reps: 1, weight: 0, muscleGroup: 'full-body' },
+          ].map((tpl) => (
+            <button
+              key={tpl.label}
+              type="button"
+              onClick={() => {
+                setNewExercise({
+                  name: tpl.name,
+                  duration: tpl.duration,
+                  intensity: 'high' as any,
+                  sets: tpl.sets,
+                  reps: tpl.reps,
+                  weight: tpl.weight,
+                  muscleGroup: tpl.muscleGroup,
+                });
+                setShowExerciseForm(true);
+              }}
+              className="p-3 rounded-2xl bg-surface-container-low border border-surface-container hover:border-primary/40 text-left transition-all"
+            >
+              <p className="font-headline font-bold text-xs text-primary">{tpl.label}</p>
+              <p className="font-label text-[10px] text-outline truncate">{tpl.duration}m · {tpl.muscleGroup}</p>
+            </button>
+          ))}
+        </div>
+
         <div className="space-y-3">
           {exercises.length === 0 ? (
             <div className="text-center py-12 bg-surface-container-low rounded-3xl border border-dashed border-outline-variant">
@@ -578,14 +616,14 @@ export default function Training() {
             </div>
           ) : (
             exercises.map((ex, i) => (
-              <div key={i} className="flex items-center justify-between p-5 bg-surface-container-low rounded-2xl border border-surface-container shadow-sm">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center text-secondary">
+              <div key={ex.id || i} className="flex items-center justify-between p-5 bg-surface-container-low rounded-2xl border border-surface-container shadow-sm">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center text-secondary shrink-0">
                     <Flame className="w-6 h-6" />
                   </div>
-                  <div>
-                    <h4 className="font-headline font-bold text-on-surface">{ex.name}</h4>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <h4 className="font-headline font-bold text-on-surface truncate">{ex.name}</h4>
+                    <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-[10px] text-outline uppercase font-label tracking-widest">
                         {ex.sets} × {ex.reps} @ {ex.weight}kg • {ex.duration}m
                       </p>
@@ -597,9 +635,27 @@ export default function Training() {
                     </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <span className="font-headline font-bold text-secondary">-{ex.caloriesBurned}</span>
-                  <p className="font-label text-[10px] uppercase text-outline">kcal</p>
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="text-right">
+                    <span className="font-headline font-bold text-secondary">-{ex.caloriesBurned}</span>
+                    <p className="font-label text-[10px] uppercase text-outline">kcal</p>
+                  </div>
+                  {ex.id && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await deleteDoc(doc(db, 'exercises', ex.id!));
+                        } catch (error) {
+                          handleFirestoreError(error, OperationType.DELETE, 'exercises');
+                        }
+                      }}
+                      title="Delete workout"
+                      className="p-1.5 rounded-full text-outline hover:text-error hover:bg-error/10 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))

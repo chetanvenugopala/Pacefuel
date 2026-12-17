@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { History, PlusCircle, Utensils, Coffee, Pizza, Apple, Zap, Dumbbell, Timer, Flame, Loader2, Brain } from 'lucide-react';
-import { db, auth, OperationType, handleFirestoreError } from '../firebase';
-import { collection, query, where, onSnapshot, getDoc, doc } from 'firebase/firestore';
+import { History, PlusCircle, Utensils, Coffee, Pizza, Apple, Zap, Dumbbell, Timer, Flame, Loader2, Brain, Trash2 } from 'lucide-react';
+import { db, auth, OperationType, handleFirestoreError, collection, query, where, onSnapshot, getDoc, doc, deleteDoc } from '../firebase';
 import { FoodLogEntry, UserProfile, ExerciseEntry } from '../types';
 import { generateFoodRecommendations, FoodRecommendation } from '../services/aiService';
 import { cn } from '../lib/utils';
@@ -435,17 +434,37 @@ export default function FoodLog() {
                     
                     <div className="space-y-4">
                       {mealLogs.map((log, i) => (
-                        <div key={i} className="flex items-center justify-between group/item">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center">
+                        <div key={log.id || i} className="flex items-center justify-between group/item">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center shrink-0">
                               <Utensils className="w-4 h-4 text-outline" />
                             </div>
-                            <div>
-                              <p className="font-body text-sm font-medium">{log.name}</p>
-                              <p className="font-label text-[10px] text-outline">{log.calories} kcal</p>
+                            <div className="min-w-0">
+                              <p className="font-body text-sm font-medium truncate">{log.name}</p>
+                              <p className="font-label text-[10px] text-outline">
+                                {log.calories} kcal · P {log.protein}g · C {log.carbs}g · F {log.fats}g
+                              </p>
                             </div>
                           </div>
-                          <span className="font-label text-sm font-semibold">{log.calories} kcal</span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="font-label text-sm font-semibold">{log.calories} kcal</span>
+                            {log.id && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await deleteDoc(doc(db, 'foodLogs', log.id!));
+                                  } catch (error) {
+                                    handleFirestoreError(error, OperationType.DELETE, 'foodLogs');
+                                  }
+                                }}
+                                title="Delete meal entry"
+                                className="p-1.5 rounded-full text-outline hover:text-error hover:bg-error/10 transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>

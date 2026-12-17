@@ -21,6 +21,17 @@ import { getMealTypeLabel, MEAL_TYPE_OPTIONS, MealType, normalizeMealType } from
 
 const quickSearches = ['Idli Sambar', 'Chicken Biryani', 'Oats Bowl', 'Paneer Wrap', 'Protein Shake'];
 
+const INDIAN_MEAL_PRESETS: Array<FoodAnalysis & { tag: string }> = [
+  { name: '3 Boiled Eggs & 2 Whole Wheat Toast', calories: 350, protein: 24, carbs: 30, fats: 15, description: 'High-protein breakfast', tag: 'Breakfast' },
+  { name: 'Masala Oats & Chia Bowl', calories: 310, protein: 12, carbs: 46, fats: 8, description: 'Slow-release complex carbs', tag: 'Breakfast' },
+  { name: 'Idli Sambar (3 pcs) + Chutney', calories: 340, protein: 11, carbs: 58, fats: 6, description: 'Light South Indian fuel', tag: 'South Indian' },
+  { name: 'Paneer Bhurji (150g) & 2 Phulka', calories: 560, protein: 32, carbs: 48, fats: 26, description: 'Vegetarian muscle fuel', tag: 'High Protein' },
+  { name: 'Dal Tadka, Jeera Rice & Curd', calories: 520, protein: 18, carbs: 82, fats: 12, description: 'Balanced home-style meal', tag: 'Home Meal' },
+  { name: 'Chicken Breast (150g) & Steamed Rice', calories: 490, protein: 46, carbs: 56, fats: 7, description: 'Lean post-workout recovery', tag: 'Post-Workout' },
+  { name: 'Whey Protein Scoop + 1 Banana', calories: 225, protein: 25, carbs: 28, fats: 2, description: 'Fast-absorbing recovery shake', tag: 'Snack' },
+  { name: 'Roasted Chana & Sprouts Chaat', calories: 210, protein: 13, carbs: 32, fats: 3, description: 'Clean Indian evening snack', tag: 'Snack' },
+];
+
 function MealTypeIcon({ mealType }: { mealType: MealType }) {
   if (mealType === 'breakfast') {
     return <Coffee className="h-5 w-5" />;
@@ -297,6 +308,38 @@ export default function AddFood() {
             {searchError}
           </div>
         ) : null}
+
+        {/* 1-Tap Indian Fitness Presets */}
+        <div className="space-y-3 pt-2">
+          <div className="flex items-center justify-between">
+            <p className="font-label text-[10px] font-bold uppercase tracking-widest text-outline">
+              1-Tap Indian Meal Presets
+            </p>
+            <span className="text-[10px] font-label text-primary font-bold uppercase tracking-wider">
+              Logs to {getMealTypeLabel(selectedMealType)}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {INDIAN_MEAL_PRESETS.map((preset) => (
+              <button
+                key={preset.name}
+                type="button"
+                onClick={() => handleLogFood(preset)}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-surface-container bg-surface px-4 py-3 text-left transition-all hover:border-primary/40 hover:shadow-sm group"
+              >
+                <div className="min-w-0">
+                  <p className="font-body text-sm font-semibold text-on-surface truncate">{preset.name}</p>
+                  <p className="font-label text-[10px] text-outline">
+                    {preset.calories} kcal · P {preset.protein}g · C {preset.carbs}g · F {preset.fats}g
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary group-hover:bg-primary group-hover:text-on-primary transition-colors">
+                  + Add
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
 
         {isAnalyzing ? (
           <div className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-primary/15 bg-surface px-6 py-10 text-center">

@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { TrendingUp, Flame, Target, Zap, Activity, Brain, Loader2, Sparkles, Dumbbell, Utensils, Plus, History, Scale, X, ChevronRight, Footprints, Trophy } from 'lucide-react';
-import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { doc, collection, query, where, onSnapshot, addDoc, updateDoc } from 'firebase/firestore';
+import { db, auth, handleFirestoreError, OperationType, doc, collection, query, where, onSnapshot, addDoc, updateDoc } from '../firebase';
 import { UserProfile, WeightEntry, StepLogEntry, ExerciseEntry } from '../types';
 import { getDetailedProgressAnalysis, getOptimalNutritionStrategy, getOptimalTrainingStrategy, OptimalNutrition, OptimalTraining } from '../services/aiService';
 import { useNavigate } from 'react-router-dom';

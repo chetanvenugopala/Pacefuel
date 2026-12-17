@@ -1,0 +1,22 @@
+{
+  "name": "PaceFuel — AI Fitness & Nutrition",
+  "short_name": "PaceFuel",
+  "description": "AI wellness, Indian meal macro tracking, and strength & endurance training.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5fced",
+  "theme_color": "#0d631b",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/app-logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/app-logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

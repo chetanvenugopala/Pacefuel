@@ -1,0 +1,11 @@
+{
+  "installCommand": "cd pace-fuel && npm install",
+  "buildCommand": "cd pace-fuel && npm run build",
+  "outputDirectory": "pace-fuel/dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

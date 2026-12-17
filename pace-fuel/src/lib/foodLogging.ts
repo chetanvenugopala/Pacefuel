@@ -1,5 +1,4 @@
-import { addDoc, collection } from 'firebase/firestore';
-import { db } from '../firebase';
+import { addDoc, collection, db } from '../firebase';
 import { MealType } from './mealTypes';
 
 export interface LoggableFood {

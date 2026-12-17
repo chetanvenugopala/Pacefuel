@@ -1,8 +1,17 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { LogIn, Zap, Target, Activity, Trophy, UserCircle, Mail, KeyRound, Wifi } from 'lucide-react';
-import { auth, googleProvider, signInWithPopup, isNativePlatform } from '../firebase';
-import { signInAnonymously, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { LogIn, Zap, Target, Activity, Trophy, UserCircle, Mail, KeyRound, Wifi, Sparkles } from 'lucide-react';
+import {
+  auth,
+  googleProvider,
+  signInWithPopup,
+  isNativePlatform,
+  isFirebaseConfigured,
+  signInAnonymously,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithLocalDemo,
+} from '../firebase';
 import { clearGeminiApiKey, getConfiguredGeminiApiKey, getGeminiApiKeyValidationError, getGeminiKeySource, saveGeminiApiKey } from '../lib/runtimeConfig';
 
 const features = [
@@ -104,6 +113,19 @@ export default function Login() {
     } catch (error: any) {
       console.error("Guest login failed:", error);
       setError(getAuthErrorMessage(error, "Failed to sign in as guest."));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDemoLogin = async () => {
+    try {
+      setError(null);
+      setIsLoading(true);
+      await signInWithLocalDemo(true);
+    } catch (error: any) {
+      console.error("Demo login failed:", error);
+      setError(error?.message || "Failed to launch demo mode.");
     } finally {
       setIsLoading(false);
     }
@@ -221,6 +243,26 @@ export default function Login() {
                 {error}
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={handleDemoLogin}
+              disabled={isLoading}
+              className="w-full bg-on-surface text-white font-headline font-bold py-4 px-5 rounded-2xl flex items-center justify-between shadow-lg hover:bg-primary transition-all duration-300 disabled:opacity-70"
+            >
+              <span className="flex items-center gap-3">
+                <Sparkles className="w-5 h-5 text-primary" />
+                <span className="text-left">
+                  <span className="block text-base leading-tight">Launch Demo Athlete</span>
+                  <span className="block text-[11px] font-body font-normal text-white/75">
+                    {isFirebaseConfigured ? 'Instant local preview with sample Indian meals & workouts' : 'Local Device Mode — works offline with full tracking'}
+                  </span>
+                </span>
+              </span>
+              <span className="text-xs uppercase tracking-widest font-label bg-white/15 px-2.5 py-1 rounded-full">
+                Instant
+              </span>
+            </button>
 
             <div className="p-4 rounded-2xl border border-surface-container bg-surface-container-low space-y-3">
               <div className="flex items-start gap-3">

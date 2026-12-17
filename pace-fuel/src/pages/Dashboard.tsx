@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Zap, Droplets, Brain, Activity, Flame, ChevronRight, Plus, Pill, Target, Trophy, TrendingUp, Sparkles, Loader2, Footprints } from 'lucide-react';
+import { Zap, Droplets, Brain, Activity, Flame, ChevronRight, Plus, Pill, Target, Trophy, TrendingUp, Sparkles, Loader2, Footprints, Utensils, Dumbbell } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { db, auth, OperationType, handleFirestoreError, collection, query, where, onSnapshot, getDoc, doc, addDoc } from '../firebase';
 import { FoodLogEntry, WaterLogEntry, WellnessSession, UserProfile, SupplementLogEntry, StepLogEntry } from '../types';
@@ -15,6 +15,10 @@ export default function Dashboard() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [supps, setSupps] = useState<SupplementLogEntry[]>([]);
   const [calories, setCalories] = useState(0);
+  const [protein, setProtein] = useState(0);
+  const [carbs, setCarbs] = useState(0);
+  const [fats, setFats] = useState(0);
+  const [quickToast, setQuickToast] = useState<string | null>(null);
   const [exercises, setExercises] = useState<ExerciseEntry[]>([]);
   const [aiInsight, setAiInsight] = useState<string | null>(null);
   const [isLoadingInsight, setIsLoadingInsight] = useState(false);
@@ -42,6 +46,9 @@ export default function Dashboard() {
       const todayFoodLogs = filterEntriesForToday(data);
       setLogs(data.slice(0, 5));
       setCalories(todayFoodLogs.reduce((acc, l) => acc + l.calories, 0));
+      setProtein(todayFoodLogs.reduce((acc, l) => acc + l.protein, 0));
+      setCarbs(todayFoodLogs.reduce((acc, l) => acc + l.carbs, 0));
+      setFats(todayFoodLogs.reduce((acc, l) => acc + l.fats, 0));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'foodLogs'));
 
     // Water
@@ -156,6 +163,40 @@ export default function Dashboard() {
     || auth.currentUser?.email?.split('@')[0]
     || 'Athlete';
 
+  const showQuickToast = (msg: string) => {
+    setQuickToast(msg);
+    window.setTimeout(() => setQuickToast(null), 2200);
+  };
+
+  const handleQuickWater = async () => {
+    if (!auth.currentUser) return;
+    try {
+      await addDoc(collection(db, 'waterLogs'), {
+        userId: auth.currentUser.uid,
+        amount: 0.25,
+        timestamp: new Date().toISOString(),
+      });
+      showQuickToast('+250ml water logged');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'waterLogs');
+    }
+  };
+
+  const handleQuickSteps = async () => {
+    if (!auth.currentUser) return;
+    try {
+      await addDoc(collection(db, 'stepLogs'), {
+        userId: auth.currentUser.uid,
+        steps: 1000,
+        source: 'manual',
+        timestamp: new Date().toISOString(),
+      });
+      showQuickToast('+1,000 steps logged');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'stepLogs');
+    }
+  };
+
   const handleLogSteps = async () => {
     if (!auth.currentUser || !stepInput) return;
     const stepsToAdd = parseInt(stepInput);
@@ -237,6 +278,80 @@ export default function Dashboard() {
           <p className="font-label text-[10px] uppercase text-outline tracking-widest">Steps</p>
         </div>
       </div>
+      </section>
+
+      {/* Quick Actions Bar */}
+      <section className="space-y-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <button
+            onClick={handleQuickWater}
+            className="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-surface-container-low border border-surface-container hover:border-primary/40 hover:bg-surface transition-all font-headline font-bold text-xs text-on-surface"
+          >
+            <Droplets className="w-4 h-4 text-primary" />
+            <span>+250ml Water</span>
+          </button>
+          <button
+            onClick={handleQuickSteps}
+            className="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-surface-container-low border border-surface-container hover:border-primary/40 hover:bg-surface transition-all font-headline font-bold text-xs text-on-surface"
+          >
+            <Footprints className="w-4 h-4 text-primary" />
+            <span>+1,000 Steps</span>
+          </button>
+          <Link
+            to="/add-food"
+            className="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-primary text-on-primary shadow-sm hover:opacity-90 transition-all font-headline font-bold text-xs"
+          >
+            <Utensils className="w-4 h-4" />
+            <span>Log Meal</span>
+          </Link>
+          <Link
+            to="/training"
+            className="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-on-surface text-white shadow-sm hover:bg-primary transition-all font-headline font-bold text-xs"
+          >
+            <Dumbbell className="w-4 h-4" />
+            <span>Log Workout</span>
+          </Link>
+        </div>
+        {quickToast && (
+          <div className="text-center text-xs font-bold text-primary bg-primary/10 py-2 px-4 rounded-full w-fit mx-auto">
+            {quickToast}
+          </div>
+        )}
+      </section>
+
+      {/* Today's Macros */}
+      <section className="bg-surface-container-low rounded-3xl md:rounded-[2.5rem] p-6 md:p-8 border border-surface-container space-y-5">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="font-label text-outline text-[10px] uppercase tracking-widest font-bold">Daily Fuel Breakdown</p>
+            <h3 className="font-headline text-xl font-black italic tracking-tight">Today&apos;s Macros</h3>
+          </div>
+          <Link to="/food-log" className="text-xs font-label font-bold uppercase tracking-widest text-primary hover:underline">
+            Full Log →
+          </Link>
+        </div>
+        <div className="grid grid-cols-3 gap-4">
+          {[
+            { label: 'Protein', val: protein, goal: profile?.dailyProteinGoal || 150, color: 'bg-primary' },
+            { label: 'Carbs', val: carbs, goal: profile?.dailyCarbsGoal || 250, color: 'bg-secondary' },
+            { label: 'Fats', val: fats, goal: profile?.dailyFatsGoal || 70, color: 'bg-outline' },
+          ].map((m) => (
+            <div key={m.label} className="space-y-2">
+              <div className="flex justify-between items-baseline text-xs">
+                <span className="font-label font-bold uppercase tracking-wider text-outline">{m.label}</span>
+                <span className="font-headline font-bold text-on-surface">
+                  {Math.round(m.val)}<span className="text-outline font-normal">/{m.goal}g</span>
+                </span>
+              </div>
+              <div className="h-2.5 w-full bg-surface-container rounded-full overflow-hidden">
+                <div
+                  className={`h-full ${m.color} rounded-full transition-all duration-500`}
+                  style={{ width: `${Math.min(100, (m.val / Math.max(1, m.goal)) * 100)}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Step Tracking */}
