@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Info, RotateCcw } from 'lucide-react';
+import { Info, RotateCcw, Activity } from 'lucide-react';
 
 interface MuscleMapProps {
   recovery: { [key: string]: number };
@@ -22,52 +22,27 @@ type MuscleRegion = {
   shapes: PathShape[];
 };
 
-const VIEWBOX_WIDTH = 240;
+const VIEWBOX_WIDTH = 260;
 
-const BODY_SILHOUETTES: Record<
-  BodySide,
-  {
-    torso: string;
-    leftArm: string;
-    rightArm: string;
-    leftLeg: string;
-    rightLeg: string;
-  }
-> = {
-  front: {
-    torso:
-      'M120 95 C104 96 90 104 80 118 C69 133 64 154 65 177 C67 205 78 231 92 252 C101 265 107 281 110 299 L114 338 C116 373 113 408 108 438 L120 438 L132 438 C127 408 124 373 126 338 L130 299 C133 281 139 265 148 252 C162 231 173 205 175 177 C176 154 171 133 160 118 C150 104 136 96 120 95 Z',
-    leftArm:
-      'M81 120 C62 134 51 160 49 191 C47 219 51 247 58 273 C62 288 69 300 79 306 C84 286 84 263 80 240 C75 214 73 188 74 162 C74 145 77 131 81 120 Z',
-    rightArm:
-      'M159 120 C178 134 189 160 191 191 C193 219 189 247 182 273 C178 288 171 300 161 306 C156 286 156 263 160 240 C165 214 167 188 166 162 C166 145 163 131 159 120 Z',
-    leftLeg:
-      'M114 300 C103 329 97 365 95 402 C94 430 98 455 106 476 L118 476 C120 457 121 434 121 408 C121 367 119 331 114 300 Z',
-    rightLeg:
-      'M126 300 C137 329 143 365 145 402 C146 430 142 455 134 476 L122 476 C120 457 119 434 119 408 C119 367 121 331 126 300 Z',
-  },
-  back: {
-    torso:
-      'M120 93 C104 94 90 103 80 118 C70 132 66 152 68 175 C71 202 82 228 95 247 C103 258 108 274 111 292 L115 340 C117 374 114 409 109 438 L120 438 L131 438 C126 409 123 374 125 340 L129 292 C132 274 137 258 145 247 C158 228 169 202 172 175 C174 152 170 132 160 118 C150 103 136 94 120 93 Z',
-    leftArm:
-      'M82 119 C65 133 55 159 53 190 C51 217 55 244 61 267 C65 282 72 293 81 298 C85 279 85 258 82 236 C78 210 77 184 77 159 C77 143 79 130 82 119 Z',
-    rightArm:
-      'M158 119 C175 133 185 159 187 190 C189 217 185 244 179 267 C175 282 168 293 159 298 C155 279 155 258 158 236 C162 210 163 184 163 159 C163 143 161 130 158 119 Z',
-    leftLeg:
-      'M115 294 C103 324 96 360 94 398 C93 427 97 454 105 476 L117 476 C119 456 120 433 120 407 C120 367 118 330 115 294 Z',
-    rightLeg:
-      'M125 294 C137 324 144 360 146 398 C147 427 143 454 135 476 L123 476 C121 456 120 433 120 407 C120 367 122 330 125 294 Z',
-  },
-};
+// Unified half-body path from crown (130, 20) down the left side to foot and back up to crotch (130, 278),
+// mirrored cleanly across x = 130 for a single seamless anatomical silhouette.
+const HALF_BODY_LEFT =
+  'M130 20 C114 20 107 33 109 50 C110 62 117 72 121 77 L119 91 C108 97 87 103 72 112 C60 120 55 138 52 162 L44 206 C40 226 36 244 33 258 C31 267 33 275 39 278 C44 280 48 275 50 267 L56 242 L65 204 C70 182 75 162 79 148 C80 170 85 198 89 222 C90 238 86 254 84 272 C80 302 82 342 89 378 C91 394 88 418 89 444 C90 464 95 482 96 495 C92 504 88 513 92 518 C96 522 108 522 112 516 C114 510 112 498 111 486 C114 462 118 432 117 402 C116 376 121 344 124 306 C126 290 128 280 130 278';
+
+const HALF_BODY_RIGHT =
+  'C132 280 134 290 136 306 C139 344 144 376 143 402 C142 432 146 462 149 486 C148 498 146 510 148 516 C152 522 164 522 168 518 C172 513 168 504 164 495 C165 482 170 464 171 444 C172 418 169 394 171 378 C178 342 180 302 176 272 C174 254 170 238 171 222 C175 198 180 170 181 148 C185 162 190 182 195 204 L204 242 L210 267 C212 275 216 280 221 278 C227 275 229 267 227 258 C224 244 220 226 216 206 L208 162 C205 138 200 120 188 112 C173 103 152 97 141 91 L139 77 C143 72 150 62 151 50 C153 33 146 20 130 20 Z';
+
+const FULL_BODY_SILHOUETTE = `${HALF_BODY_LEFT} ${HALF_BODY_RIGHT}`;
 
 const MUSCLE_REGIONS: MuscleRegion[] = [
+  // ANTERIOR (FRONT)
   {
     id: 'shoulders',
     label: 'Shoulders',
     side: 'front',
     shapes: [
-      { d: 'M99 112 C83 114 72 124 66 138 C80 141 94 134 105 120 C106 116 104 113 99 112 Z' },
-      { d: 'M99 112 C83 114 72 124 66 138 C80 141 94 134 105 120 C106 116 104 113 99 112 Z', mirror: true },
+      { d: 'M96 105 C82 108 71 117 65 131 C70 137 82 135 94 125 C98 119 100 111 96 105 Z' },
+      { d: 'M96 105 C82 108 71 117 65 131 C70 137 82 135 94 125 C98 119 100 111 96 105 Z', mirror: true },
     ],
   },
   {
@@ -75,8 +50,8 @@ const MUSCLE_REGIONS: MuscleRegion[] = [
     label: 'Chest',
     side: 'front',
     shapes: [
-      { d: 'M108 132 C95 138 86 150 84 166 C94 175 107 179 118 176 C118 158 114 144 108 132 Z' },
-      { d: 'M108 132 C95 138 86 150 84 166 C94 175 107 179 118 176 C118 158 114 144 108 132 Z', mirror: true },
+      { d: 'M126 116 C112 115 97 119 88 128 C84 137 86 149 95 154 C107 158 119 156 126 149 C128 138 128 126 126 116 Z' },
+      { d: 'M126 116 C112 115 97 119 88 128 C84 137 86 149 95 154 C107 158 119 156 126 149 C128 138 128 126 126 116 Z', mirror: true },
     ],
   },
   {
@@ -84,8 +59,8 @@ const MUSCLE_REGIONS: MuscleRegion[] = [
     label: 'Biceps',
     side: 'front',
     shapes: [
-      { d: 'M75 150 C64 163 61 182 64 204 C67 222 73 236 82 245 C88 235 89 220 87 201 C84 183 81 165 75 150 Z' },
-      { d: 'M75 150 C64 163 61 182 64 204 C67 222 73 236 82 245 C88 235 89 220 87 201 C84 183 81 165 75 150 Z', mirror: true },
+      { d: 'M65 139 C58 152 56 170 59 187 C63 195 70 195 74 186 C77 170 76 152 72 140 Z' },
+      { d: 'M65 139 C58 152 56 170 59 187 C63 195 70 195 74 186 C77 170 76 152 72 140 Z', mirror: true },
     ],
   },
   {
@@ -93,16 +68,22 @@ const MUSCLE_REGIONS: MuscleRegion[] = [
     label: 'Forearms',
     side: 'front',
     shapes: [
-      { d: 'M73 248 C66 262 65 280 69 296 C73 310 80 320 88 325 C92 311 91 296 87 281 C84 267 79 255 73 248 Z' },
-      { d: 'M73 248 C66 262 65 280 69 296 C73 310 80 320 88 325 C92 311 91 296 87 281 C84 267 79 255 73 248 Z', mirror: true },
+      { d: 'M56 198 C50 212 46 230 44 246 C46 252 52 252 55 245 C59 230 62 214 63 200 Z' },
+      { d: 'M56 198 C50 212 46 230 44 246 C46 252 52 252 55 245 C59 230 62 214 63 200 Z', mirror: true },
     ],
   },
   {
     id: 'abs',
-    label: 'Abs',
+    label: 'Abs & Core',
     side: 'front',
     shapes: [
-      { d: 'M108 182 C100 198 96 219 96 242 C96 264 101 284 111 299 C114 301 117 302 120 302 C123 302 126 301 129 299 C139 284 144 264 144 242 C144 219 140 198 132 182 C128 186 124 188 120 188 C116 188 112 186 108 182 Z' },
+      // Upper 4-pack + lower V
+      { d: 'M111 163 C111 160 125 160 127 163 L127 180 C123 183 115 183 111 180 Z' },
+      { d: 'M111 163 C111 160 125 160 127 163 L127 180 C123 183 115 183 111 180 Z', mirror: true },
+      { d: 'M111 186 C115 185 123 185 127 186 L127 205 C123 208 115 208 111 205 Z' },
+      { d: 'M111 186 C115 185 123 185 127 186 L127 205 C123 208 115 208 111 205 Z', mirror: true },
+      { d: 'M112 211 C116 210 123 210 127 211 L127 241 C122 245 117 238 113 228 Z' },
+      { d: 'M112 211 C116 210 123 210 127 211 L127 241 C122 245 117 238 113 228 Z', mirror: true },
     ],
   },
   {
@@ -110,8 +91,8 @@ const MUSCLE_REGIONS: MuscleRegion[] = [
     label: 'Quads',
     side: 'front',
     shapes: [
-      { d: 'M112 304 C100 324 94 353 93 384 C93 413 98 438 107 457 C115 448 119 431 121 408 C123 377 120 341 116 309 Z' },
-      { d: 'M112 304 C100 324 94 353 93 384 C93 413 98 438 107 457 C115 448 119 431 121 408 C123 377 120 341 116 309 Z', mirror: true },
+      { d: 'M90 278 C84 306 85 340 92 368 C99 375 109 372 114 358 C119 332 120 302 116 278 C108 275 98 275 90 278 Z' },
+      { d: 'M90 278 C84 306 85 340 92 368 C99 375 109 372 114 358 C119 332 120 302 116 278 C108 275 98 275 90 278 Z', mirror: true },
     ],
   },
   {
@@ -119,25 +100,36 @@ const MUSCLE_REGIONS: MuscleRegion[] = [
     label: 'Calves',
     side: 'front',
     shapes: [
-      { d: 'M108 394 C99 411 97 431 100 450 C102 464 107 475 114 482 C118 466 119 447 116 428 C114 414 112 402 108 394 Z' },
-      { d: 'M108 394 C99 411 97 431 100 450 C102 464 107 475 114 482 C118 466 119 447 116 428 C114 414 112 402 108 394 Z', mirror: true },
+      { d: 'M94 392 C90 412 91 436 96 458 C101 466 108 464 111 452 C114 432 114 410 109 392 Z' },
+      { d: 'M94 392 C90 412 91 436 96 458 C101 466 108 464 111 452 C114 432 114 410 109 392 Z', mirror: true },
     ],
   },
+
+  // POSTERIOR (BACK)
   {
     id: 'traps',
     label: 'Traps',
     side: 'back',
     shapes: [
-      { d: 'M103 109 C109 120 114 126 120 128 C126 126 131 120 137 109 C131 102 126 99 120 99 C114 99 109 102 103 109 Z' },
+      { d: 'M121 90 C112 98 100 104 94 112 C104 126 118 138 130 148 C142 138 156 126 166 112 C160 104 148 98 139 90 C134 93 126 93 121 90 Z' },
+    ],
+  },
+  {
+    id: 'shoulders',
+    label: 'Rear Delts',
+    side: 'back',
+    shapes: [
+      { d: 'M94 107 C80 110 70 119 65 132 C71 138 83 136 93 126 C97 120 98 113 94 107 Z' },
+      { d: 'M94 107 C80 110 70 119 65 132 C71 138 83 136 93 126 C97 120 98 113 94 107 Z', mirror: true },
     ],
   },
   {
     id: 'upper-back',
-    label: 'Upper Back',
+    label: 'Upper Back & Lats',
     side: 'back',
     shapes: [
-      { d: 'M107 132 C93 139 85 153 83 171 C81 191 88 210 102 225 C112 214 117 198 117 178 C117 159 113 144 107 132 Z' },
-      { d: 'M107 132 C93 139 85 153 83 171 C81 191 88 210 102 225 C112 214 117 198 117 178 C117 159 113 144 107 132 Z', mirror: true },
+      { d: 'M95 129 C85 141 82 162 86 184 C91 198 104 205 124 198 C126 178 125 156 118 140 Z' },
+      { d: 'M95 129 C85 141 82 162 86 184 C91 198 104 205 124 198 C126 178 125 156 118 140 Z', mirror: true },
     ],
   },
   {
@@ -145,8 +137,8 @@ const MUSCLE_REGIONS: MuscleRegion[] = [
     label: 'Triceps',
     side: 'back',
     shapes: [
-      { d: 'M76 146 C66 159 63 178 66 199 C69 216 75 230 83 239 C88 229 90 214 89 197 C87 180 83 162 76 146 Z' },
-      { d: 'M76 146 C66 159 63 178 66 199 C69 216 75 230 83 239 C88 229 90 214 89 197 C87 180 83 162 76 146 Z', mirror: true },
+      { d: 'M65 139 C58 152 56 170 59 187 C63 195 70 195 74 186 C77 170 76 152 72 140 Z' },
+      { d: 'M65 139 C58 152 56 170 59 187 C63 195 70 195 74 186 C77 170 76 152 72 140 Z', mirror: true },
     ],
   },
   {
@@ -154,7 +146,7 @@ const MUSCLE_REGIONS: MuscleRegion[] = [
     label: 'Lower Back',
     side: 'back',
     shapes: [
-      { d: 'M108 228 C101 244 98 262 98 281 C98 295 101 308 108 319 C113 310 117 300 120 289 C123 300 127 310 132 319 C139 308 142 295 142 281 C142 262 139 244 132 228 C128 232 124 234 120 234 C116 234 112 232 108 228 Z' },
+      { d: 'M105 204 C101 218 101 234 106 248 C114 252 124 252 130 247 C136 252 146 252 154 248 C159 234 159 218 155 204 C146 208 136 208 130 204 C124 208 114 208 105 204 Z' },
     ],
   },
   {
@@ -162,8 +154,8 @@ const MUSCLE_REGIONS: MuscleRegion[] = [
     label: 'Glutes',
     side: 'back',
     shapes: [
-      { d: 'M112 304 C100 311 92 325 92 342 C92 359 99 375 111 385 C117 373 120 358 120 340 C120 324 117 311 112 304 Z' },
-      { d: 'M112 304 C100 311 92 325 92 342 C92 359 99 375 111 385 C117 373 120 358 120 340 C120 324 117 311 112 304 Z', mirror: true },
+      { d: 'M90 254 C84 268 85 288 94 299 C104 306 118 302 126 290 C128 276 126 262 119 253 Z' },
+      { d: 'M90 254 C84 268 85 288 94 299 C104 306 118 302 126 290 C128 276 126 262 119 253 Z', mirror: true },
     ],
   },
   {
@@ -171,8 +163,8 @@ const MUSCLE_REGIONS: MuscleRegion[] = [
     label: 'Hamstrings',
     side: 'back',
     shapes: [
-      { d: 'M113 356 C101 376 94 404 94 435 C94 456 99 474 107 488 C115 476 119 458 121 435 C123 408 120 381 116 360 Z' },
-      { d: 'M113 356 C101 376 94 404 94 435 C94 456 99 474 107 488 C115 476 119 458 121 435 C123 408 120 381 116 360 Z', mirror: true },
+      { d: 'M91 306 C86 330 87 354 93 374 C100 380 110 377 114 364 C118 342 119 320 116 302 Z' },
+      { d: 'M91 306 C86 330 87 354 93 374 C100 380 110 377 114 364 C118 342 119 320 116 302 Z', mirror: true },
     ],
   },
   {
@@ -180,8 +172,8 @@ const MUSCLE_REGIONS: MuscleRegion[] = [
     label: 'Calves',
     side: 'back',
     shapes: [
-      { d: 'M108 428 C100 446 98 466 101 484 C103 497 108 507 114 513 C119 496 120 477 117 458 C115 445 112 434 108 428 Z' },
-      { d: 'M108 428 C100 446 98 466 101 484 C103 497 108 507 114 513 C119 496 120 477 117 458 C115 445 112 434 108 428 Z', mirror: true },
+      { d: 'M94 392 C89 412 91 436 96 458 C101 466 108 464 112 452 C115 432 114 410 109 392 Z' },
+      { d: 'M94 392 C89 412 91 436 96 458 C101 466 108 464 112 452 C115 432 114 410 109 392 Z', mirror: true },
     ],
   },
 ];
@@ -189,35 +181,39 @@ const MUSCLE_REGIONS: MuscleRegion[] = [
 function getRecoveryPalette(score: number, selected: boolean) {
   if (selected) {
     return {
-      fill: 'rgba(8, 145, 178, 0.78)',
-      stroke: '#0f766e',
-      text: 'text-cyan-700',
-      glow: 'drop-shadow(0 0 16px rgba(8, 145, 178, 0.28))',
+      fill: 'rgba(13, 99, 27, 0.72)',
+      stroke: '#0d631b',
+      text: 'text-primary',
+      badgeBg: 'bg-primary/15',
+      glow: 'drop-shadow(0 0 12px rgba(13, 99, 27, 0.35))',
     };
   }
 
   if (score > 80) {
     return {
-      fill: 'rgba(34, 197, 94, 0.30)',
-      stroke: 'rgba(22, 163, 74, 0.88)',
+      fill: 'rgba(34, 197, 94, 0.34)',
+      stroke: 'rgba(21, 128, 61, 0.85)',
       text: 'text-green-600',
+      badgeBg: 'bg-green-500/15',
       glow: 'none',
     };
   }
 
   if (score > 50) {
     return {
-      fill: 'rgba(245, 158, 11, 0.24)',
-      stroke: 'rgba(217, 119, 6, 0.9)',
-      text: 'text-orange-600',
+      fill: 'rgba(245, 158, 11, 0.32)',
+      stroke: 'rgba(180, 83, 9, 0.85)',
+      text: 'text-amber-600',
+      badgeBg: 'bg-amber-500/15',
       glow: 'none',
     };
   }
 
   return {
-    fill: 'rgba(239, 68, 68, 0.24)',
-    stroke: 'rgba(220, 38, 38, 0.92)',
+    fill: 'rgba(239, 68, 68, 0.32)',
+    stroke: 'rgba(185, 28, 28, 0.88)',
     text: 'text-red-600',
+    badgeBg: 'bg-red-500/15',
     glow: 'none',
   };
 }
@@ -236,7 +232,7 @@ function renderShape(shape: PathShape, fill: string, stroke: string, key: string
       transform={shape.mirror ? `translate(${VIEWBOX_WIDTH} 0) scale(-1 1)` : undefined}
       fill={fill}
       stroke={stroke}
-      strokeWidth={selected ? 2.2 : 1.75}
+      strokeWidth={selected ? 1.8 : 1.25}
       strokeLinejoin="round"
       strokeLinecap="round"
     />
@@ -249,97 +245,99 @@ export default function MuscleMap({
   selectedMuscle,
 }: MuscleMapProps) {
   const [view, setView] = useState<BodySide>('front');
+  const [hoveredMuscle, setHoveredMuscle] = useState<string | null>(null);
 
-  const selectedRegion = MUSCLE_REGIONS.find(
-    (region) => region.id === selectedMuscle && region.side === view,
-  );
-  const selectedRecovery = selectedMuscle ? recovery[selectedMuscle] || 100 : null;
+  const activeMuscleId = hoveredMuscle || selectedMuscle;
+  const activeRegion = MUSCLE_REGIONS.find(
+    (region) => region.id === activeMuscleId && region.side === view,
+  ) || MUSCLE_REGIONS.find((region) => region.id === activeMuscleId);
+
+  const activeRecovery = activeMuscleId ? (recovery[activeMuscleId] ?? 100) : null;
 
   const renderBody = (side: BodySide) => {
-    const silhouette = BODY_SILHOUETTES[side];
     const visibleRegions = MUSCLE_REGIONS.filter((region) => region.side === side);
 
     return (
       <motion.div
         key={side}
-        initial={{ opacity: 0, y: 18, scale: 0.98 }}
+        initial={{ opacity: 0, y: 12, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -18, scale: 0.98 }}
-        transition={{ duration: 0.28, ease: 'easeOut' }}
-        className="w-full"
+        exit={{ opacity: 0, y: -12, scale: 0.98 }}
+        transition={{ duration: 0.25, ease: 'easeOut' }}
+        className="relative w-full"
       >
-        <svg viewBox="0 0 240 520" className="mx-auto h-auto w-full max-w-[340px]">
+        <svg viewBox="0 0 260 536" className="mx-auto h-auto w-full max-w-[300px] select-none">
           <defs>
-            <linearGradient id={`silhouette-fill-${side}`} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#f9fcf7" />
-              <stop offset="100%" stopColor="#dce6d7" />
+            <linearGradient id={`body-grad-${side}`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#f8fbf6" />
+              <stop offset="55%" stopColor="#edf4e8" />
+              <stop offset="100%" stopColor="#dde8d6" />
             </linearGradient>
-            <linearGradient id={`silhouette-stroke-${side}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#c8d6c1" />
-              <stop offset="100%" stopColor="#9eb39d" />
+            <linearGradient id={`body-stroke-${side}`} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#b5c6ae" />
+              <stop offset="100%" stopColor="#8ca287" />
             </linearGradient>
-            <filter id={`soft-shadow-${side}`} x="-20%" y="-20%" width="140%" height="150%">
-              <feDropShadow dx="0" dy="18" stdDeviation="12" floodColor="rgba(15, 23, 42, 0.14)" />
+            <filter id={`body-shadow-${side}`} x="-15%" y="-10%" width="130%" height="125%">
+              <feDropShadow dx="0" dy="14" stdDeviation="10" floodColor="rgba(13, 40, 18, 0.12)" />
             </filter>
           </defs>
 
-          <ellipse
-            cx="120"
-            cy="56"
-            rx="28"
-            ry="34"
-            fill={`url(#silhouette-fill-${side})`}
-            stroke={`url(#silhouette-stroke-${side})`}
-            strokeWidth="2"
-            filter={`url(#soft-shadow-${side})`}
-          />
+          {/* Subtle floor shadow */}
+          <ellipse cx="130" cy="522" rx="52" ry="7" fill="rgba(13, 40, 18, 0.08)" />
 
+          {/* Unified Seamless Anatomical Body Silhouette */}
           <path
-            d="M112 92 C115 99 118 103 120 106 C122 103 125 99 128 92"
-            fill="none"
-            stroke="#afbea9"
-            strokeWidth="2"
-            strokeLinecap="round"
+            d={FULL_BODY_SILHOUETTE}
+            fill={`url(#body-grad-${side})`}
+            stroke={`url(#body-stroke-${side})`}
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+            filter={`url(#body-shadow-${side})`}
           />
 
-          {[silhouette.leftArm, silhouette.rightArm, silhouette.leftLeg, silhouette.rightLeg, silhouette.torso].map((path, index) => (
-            <path
-              key={`${side}-silhouette-${index}`}
-              d={path}
-              fill={`url(#silhouette-fill-${side})`}
-              stroke={`url(#silhouette-stroke-${side})`}
-              strokeWidth="2"
-              filter={`url(#soft-shadow-${side})`}
-            />
-          ))}
+          {/* Subtle Anatomical Contours */}
+          {side === 'front' ? (
+            <g stroke="rgba(112, 122, 108, 0.35)" strokeWidth="1.1" fill="none" strokeLinecap="round">
+              {/* Collarbone / Clavicle */}
+              <path d="M102 104 Q118 112 130 110 Q142 112 158 104" />
+              {/* Center linea alba */}
+              <path d="M130 116 L130 245" strokeDasharray="3 4" />
+              {/* Kneecap subtle arcs */}
+              <path d="M97 382 Q103 386 109 382" />
+              <path d="M151 382 Q157 386 163 382" />
+            </g>
+          ) : (
+            <g stroke="rgba(112, 122, 108, 0.35)" strokeWidth="1.1" fill="none" strokeLinecap="round">
+              {/* Spine line */}
+              <path d="M130 94 L130 246" strokeDasharray="3 4" />
+              {/* Shoulder blade hint */}
+              <path d="M105 135 Q112 155 108 175" />
+              <path d="M155 135 Q148 155 152 175" />
+            </g>
+          )}
 
-          <path
-            d={side === 'front' ? 'M120 132 L120 474' : 'M120 126 L120 474'}
-            fill="none"
-            stroke="rgba(123, 138, 122, 0.5)"
-            strokeWidth="1.25"
-            strokeDasharray="4 6"
-            strokeLinecap="round"
-          />
-
+          {/* Interactive Muscle Regions */}
           {visibleRegions.map((region) => {
-            const score = recovery[region.id] || 100;
+            const score = recovery[region.id] ?? 100;
             const isSelected = selectedMuscle === region.id;
-            const palette = getRecoveryPalette(score, isSelected);
+            const isHovered = hoveredMuscle === region.id;
+            const palette = getRecoveryPalette(score, isSelected || isHovered);
 
             return (
               <motion.g
                 key={`${side}-${region.id}`}
                 onClick={() => onMuscleClick?.(region.id)}
+                onMouseEnter={() => setHoveredMuscle(region.id)}
+                onMouseLeave={() => setHoveredMuscle(null)}
                 className="cursor-pointer"
                 style={{ filter: palette.glow, transformBox: 'fill-box', transformOrigin: 'center' }}
-                whileHover={{ scale: 1.02 }}
+                whileHover={{ scale: 1.015 }}
                 whileTap={{ scale: 0.985 }}
-                animate={isSelected ? { opacity: [0.94, 1, 0.94] } : { opacity: 1 }}
-                transition={isSelected ? { duration: 1.8, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.2 }}
+                animate={isSelected ? { opacity: [0.9, 1, 0.9] } : { opacity: 1 }}
+                transition={isSelected ? { duration: 1.8, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.15 }}
               >
                 {region.shapes.map((shape, index) =>
-                  renderShape(shape, palette.fill, palette.stroke, `${region.id}-${index}`, isSelected),
+                  renderShape(shape, palette.fill, palette.stroke, `${region.id}-${index}`, isSelected || isHovered),
                 )}
               </motion.g>
             );
@@ -350,27 +348,26 @@ export default function MuscleMap({
   };
 
   return (
-    <div className="relative min-h-[620px] overflow-hidden rounded-[2.75rem] border border-surface-container bg-[radial-gradient(circle_at_top,_rgba(13,99,27,0.12),_transparent_40%),linear-gradient(180deg,_rgba(255,255,255,0.94),_rgba(241,247,237,0.96))] p-6 shadow-sm">
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(13,99,27,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(13,99,27,0.035)_1px,transparent_1px)] bg-[size:28px_28px] opacity-40" />
+    <div className="relative overflow-hidden rounded-[2.5rem] border border-surface-container bg-[radial-gradient(circle_at_top,_rgba(13,99,27,0.10),_transparent_45%),linear-gradient(180deg,_rgba(255,255,255,0.96),_rgba(241,247,237,0.96))] p-6 shadow-sm">
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(13,99,27,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(13,99,27,0.03)_1px,transparent_1px)] bg-[size:28px_28px] opacity-40" />
 
       <div className="relative z-10 flex items-start justify-between gap-4">
-        <div className="space-y-2">
-          <span className="font-label text-[10px] uppercase tracking-[0.25em] text-outline font-bold">
-            Recovery Atlas
+        <div className="space-y-1.5">
+          <span className="font-label text-[10px] uppercase tracking-[0.25em] text-primary font-bold flex items-center gap-1.5">
+            <Activity className="w-3.5 h-3.5" /> Biometric Muscle Atlas
           </span>
-          <div>
-            <p className="font-headline text-2xl font-black tracking-tight text-on-surface">
-              {view === 'front' ? 'Anterior Anatomy' : 'Posterior Anatomy'}
-            </p>
-            <p className="text-sm text-outline font-body">
-              Tap a muscle group to inspect recovery and choose a smarter training focus.
-            </p>
-          </div>
+          <h3 className="font-headline text-2xl font-black tracking-tight text-on-surface">
+            {view === 'front' ? 'Anterior View' : 'Posterior View'}
+          </h3>
+          <p className="text-xs text-outline font-body">
+            Tap any muscle group to inspect recovery &amp; readiness.
+          </p>
         </div>
 
         <button
+          type="button"
           onClick={() => setView(view === 'front' ? 'back' : 'front')}
-          className="inline-flex items-center gap-2 rounded-2xl border border-surface-container bg-white/80 px-4 py-3 text-outline transition-colors hover:text-primary"
+          className="inline-flex items-center gap-2 rounded-2xl border border-surface-container bg-white/85 px-3.5 py-2.5 text-outline transition-colors hover:text-primary shadow-sm"
         >
           <RotateCcw className="h-4 w-4" />
           <span className="font-label text-[10px] uppercase tracking-widest font-bold">
@@ -379,104 +376,94 @@ export default function MuscleMap({
         </button>
       </div>
 
-      <div className="relative z-10 mt-6 flex items-center justify-center">
-        <div className="rounded-[2.5rem] border border-white/70 bg-white/70 px-2 py-2 shadow-inner">
-          <div className="flex gap-2 rounded-[1.4rem] bg-surface-container p-1">
-            {(['front', 'back'] as BodySide[]).map((side) => (
-              <button
-                key={side}
-                onClick={() => setView(side)}
-                className={`rounded-[1rem] px-5 py-2.5 font-label text-[10px] font-bold uppercase tracking-widest transition-all ${
-                  view === side
-                    ? 'bg-primary text-on-primary shadow-lg shadow-primary/20'
-                    : 'text-outline hover:bg-white/70'
-                }`}
-              >
-                {side}
-              </button>
-            ))}
-          </div>
+      {/* Front / Back Switcher */}
+      <div className="relative z-10 mt-5 flex items-center justify-center">
+        <div className="flex gap-1.5 rounded-2xl bg-surface-container p-1 border border-white/70 shadow-inner">
+          {(['front', 'back'] as BodySide[]).map((side) => (
+            <button
+              key={side}
+              type="button"
+              onClick={() => setView(side)}
+              className={`rounded-xl px-5 py-2 font-label text-[10px] font-bold uppercase tracking-widest transition-all ${
+                view === side
+                  ? 'bg-primary text-on-primary shadow-md shadow-primary/20'
+                  : 'text-outline hover:bg-white/70'
+              }`}
+            >
+              {side}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="relative z-10 mt-7">{renderBody(view)}</div>
+      {/* Anatomical SVG */}
+      <div className="relative z-10 mt-4">
+        <AnimatePresence mode="wait">{renderBody(view)}</AnimatePresence>
+      </div>
 
-      <div className="relative z-10 mt-6 grid gap-4 md:grid-cols-[1.1fr_0.9fr]">
-        <div className="rounded-[2rem] border border-white/70 bg-white/75 p-5 shadow-sm">
-          <div className="flex flex-wrap gap-3">
-            {[
-              { label: 'Ready', className: 'bg-green-500/15 text-green-700 border-green-500/20' },
-              { label: 'Manage Load', className: 'bg-orange-500/15 text-orange-700 border-orange-500/20' },
-              { label: 'Fatigued', className: 'bg-red-500/15 text-red-700 border-red-500/20' },
-            ].map((item) => (
-              <span
-                key={item.label}
-                className={`rounded-full border px-3 py-2 font-label text-[10px] font-bold uppercase tracking-widest ${item.className}`}
-              >
-                {item.label}
-              </span>
-            ))}
-          </div>
-
-          <div className="mt-4 flex items-start gap-3">
-            <Info className="mt-0.5 h-4 w-4 text-outline" />
-            <p className="text-sm text-outline">
-              Balanced, mirrored regions keep the anatomy consistent front-to-back, so you can read recovery quickly without the body looking warped.
-            </p>
-          </div>
+      {/* Legend + Selected Muscle Card */}
+      <div className="relative z-10 mt-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {[
+            { label: 'Ready (80%+)', className: 'bg-green-500/15 text-green-700 border-green-500/20' },
+            { label: 'Moderate (51–80%)', className: 'bg-amber-500/15 text-amber-700 border-amber-500/20' },
+            { label: 'Fatigued (≤50%)', className: 'bg-red-500/15 text-red-700 border-red-500/20' },
+          ].map((item) => (
+            <span
+              key={item.label}
+              className={`rounded-full border px-3 py-1 font-label text-[9px] font-bold uppercase tracking-widest ${item.className}`}
+            >
+              {item.label}
+            </span>
+          ))}
         </div>
 
         <AnimatePresence mode="wait">
           <motion.div
-            key={`${view}-${selectedRegion?.id ?? 'overview'}`}
-            initial={{ opacity: 0, y: 12 }}
+            key={`${view}-${activeRegion?.id ?? 'overview'}`}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            className="rounded-[2rem] border border-white/70 bg-white/75 p-5 shadow-sm"
+            exit={{ opacity: 0, y: -8 }}
+            className="rounded-3xl border border-white/80 bg-white/85 p-4 shadow-sm"
           >
-            {selectedRegion && selectedRecovery !== null ? (
-              <div className="space-y-4">
+            {activeRegion && activeRecovery !== null ? (
+              <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="font-label text-[10px] uppercase tracking-[0.25em] text-outline font-bold">
-                      Selected Region
+                    <p className="font-label text-[9px] uppercase tracking-[0.2em] text-outline font-bold">
+                      Muscle Readiness
                     </p>
-                    <h3 className="font-headline text-2xl font-black tracking-tight text-on-surface">
-                      {selectedRegion.label}
-                    </h3>
+                    <h4 className="font-headline text-xl font-black tracking-tight text-on-surface">
+                      {activeRegion.label}
+                    </h4>
                   </div>
-                  <div className={`rounded-2xl px-4 py-3 font-headline text-xl font-black ${getRecoveryPalette(selectedRecovery, true).text} bg-cyan-50`}>
-                    {selectedRecovery}%
+                  <div className={`rounded-2xl px-3.5 py-2 font-headline text-lg font-black ${getRecoveryPalette(activeRecovery, false).text} ${getRecoveryPalette(activeRecovery, false).badgeBg}`}>
+                    {activeRecovery}%
                   </div>
                 </div>
-                <div className="h-3 overflow-hidden rounded-full bg-surface-container">
+                <div className="h-2.5 overflow-hidden rounded-full bg-surface-container">
                   <motion.div
                     initial={{ width: 0 }}
-                    animate={{ width: `${selectedRecovery}%` }}
-                    transition={{ duration: 0.55, ease: 'easeOut' }}
+                    animate={{ width: `${activeRecovery}%` }}
+                    transition={{ duration: 0.45, ease: 'easeOut' }}
                     className={`h-full rounded-full ${
-                      selectedRecovery > 80
+                      activeRecovery > 80
                         ? 'bg-green-500'
-                        : selectedRecovery > 50
-                          ? 'bg-orange-500'
+                        : activeRecovery > 50
+                          ? 'bg-amber-500'
                           : 'bg-red-500'
                     }`}
                   />
                 </div>
-                <p className="text-sm text-outline">
-                  Status: <span className="font-semibold text-on-surface">{getRecoveryLabel(selectedRecovery)}</span>. Adjust your workout volume accordingly.
+                <p className="text-xs text-outline">
+                  Status: <span className="font-semibold text-on-surface">{getRecoveryLabel(activeRecovery)}</span> — adjust sets &amp; intensity accordingly.
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
-                <p className="font-label text-[10px] uppercase tracking-[0.25em] text-outline font-bold">
-                  Body Readiness
-                </p>
-                <h3 className="font-headline text-2xl font-black tracking-tight text-on-surface">
-                  Tap any highlighted muscle group
-                </h3>
-                <p className="text-sm text-outline">
-                  The selected region will show its recovery score here so you can decide whether to push, maintain, or back off.
+              <div className="flex items-start gap-3">
+                <Info className="mt-0.5 h-4 w-4 text-primary shrink-0" />
+                <p className="text-xs text-outline leading-relaxed">
+                  Tap or hover any muscle group on the body map to inspect its recovery score and readiness.
                 </p>
               </div>
             )}
