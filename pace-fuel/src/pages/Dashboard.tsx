@@ -298,7 +298,7 @@ export default function Dashboard() {
             <span>+1,000 Steps</span>
           </button>
           <Link
-            to="/add-food"
+            to="/food/add"
             className="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-primary text-on-primary shadow-sm hover:opacity-90 transition-all font-headline font-bold text-xs"
           >
             <Utensils className="w-4 h-4" />
@@ -326,7 +326,7 @@ export default function Dashboard() {
             <p className="font-label text-outline text-[10px] uppercase tracking-widest font-bold">Daily Fuel Breakdown</p>
             <h3 className="font-headline text-xl font-black italic tracking-tight">Today&apos;s Macros</h3>
           </div>
-          <Link to="/food-log" className="text-xs font-label font-bold uppercase tracking-widest text-primary hover:underline">
+          <Link to="/food" className="text-xs font-label font-bold uppercase tracking-widest text-primary hover:underline">
             Full Log →
           </Link>
         </div>

@@ -168,10 +168,26 @@ export function onAuthStateChanged(
   _authObj: any,
   callback: (user: any) => void,
 ): () => void {
-  if (isLocalModeActive() || !fbAuth) {
-    return subscribeLocalAuth(callback);
+  const unsubLocal = subscribeLocalAuth((localUser) => {
+    if (isLocalModeActive() || localUser) {
+      callback(localUser);
+    }
+  });
+
+  if (!fbAuth) {
+    return unsubLocal;
   }
-  return fbOnAuthStateChanged(fbAuth, callback);
+
+  const unsubFb = fbOnAuthStateChanged(fbAuth, (fbUser) => {
+    if (!isLocalModeActive()) {
+      callback(fbUser);
+    }
+  });
+
+  return () => {
+    unsubLocal();
+    unsubFb();
+  };
 }
 
 export async function signInWithLocalDemo(seedDemo = true) {
