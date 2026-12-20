@@ -17,7 +17,7 @@ export interface LocalUser {
 const LOCAL_DB_KEY = 'pacefuel_local_db_v1';
 const LOCAL_USER_KEY = 'pacefuel_local_user_v1';
 
-type LocalDbData = Record<string, Record<string, Record<string, any>>>;
+export type LocalDbData = Record<string, Record<string, Record<string, any>>>;
 
 export interface LocalDocRef {
   __localType: 'doc';
@@ -301,6 +301,14 @@ export function localOnSnapshot(
   return () => {
     dbListeners.delete(emit);
   };
+}
+
+export function exportLocalDbData(): LocalDbData {
+  return readDb();
+}
+
+export function replaceLocalDbData(data: LocalDbData): void {
+  writeDb(data);
 }
 
 export function seedLocalDemoData(uid: string, displayName = 'Aarav') {

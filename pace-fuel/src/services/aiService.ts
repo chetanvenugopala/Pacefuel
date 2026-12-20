@@ -222,6 +222,7 @@ type ProfileLike = {
   dailyCarbsGoal?: number;
   dailyFatsGoal?: number;
   dailyStepGoal?: number;
+  dailyWaterGoal?: number;
   trainingFrequency?: number;
   trainingFocus?: string[];
 };
@@ -765,22 +766,67 @@ function isFoodCompatibleWithDiet(food: LocalFoodEntry, dietPreference?: string)
   return food.compatibleDiets.includes(dietPreference);
 }
 
-function getLocalFoodSearchResults(query: string): FoodAnalysis[] {
+const FOOD_ESTIMATE_RULES: Array<{ pattern: RegExp; calories: number; protein: number; carbs: number; fats: number }> = [
+  { pattern: /rice|biryani|pulao|chawal|fried rice/, calories: 320, protein: 8, carbs: 56, fats: 8 },
+  { pattern: /roti|chapati|paratha|naan|bread|toast/, calories: 190, protein: 6, carbs: 33, fats: 4 },
+  { pattern: /dal|lentil|sambar|rajma|chole|chana|beans/, calories: 230, protein: 12, carbs: 33, fats: 5 },
+  { pattern: /paneer|tofu|soya/, calories: 310, protein: 20, carbs: 12, fats: 19 },
+  { pattern: /chicken|mutton|beef|pork|meat/, calories: 350, protein: 32, carbs: 6, fats: 21 },
+  { pattern: /fish|prawn|salmon|tuna/, calories: 290, protein: 28, carbs: 4, fats: 17 },
+  { pattern: /egg/, calories: 170, protein: 12, carbs: 2, fats: 12 },
+  { pattern: /milk|curd|yogurt|lassi|shake|smoothie/, calories: 190, protein: 9, carbs: 19, fats: 7 },
+  { pattern: /oats|poha|upma|idli|dosa|pasta|noodle/, calories: 280, protein: 9, carbs: 45, fats: 7 },
+  { pattern: /banana|apple|mango|fruit|orange|papaya/, calories: 110, protein: 1, carbs: 27, fats: 0 },
+  { pattern: /salad|sprout|sabzi|vegetable|veg|bhaji/, calories: 160, protein: 6, carbs: 21, fats: 6 },
+  { pattern: /sweet|mithai|gulab|jalebi|ice cream|cake|chocolate|biscuit/, calories: 320, protein: 5, carbs: 48, fats: 12 },
+];
+
+function formatFoodQueryName(query: string) {
+  const cleaned = query.replace(/\s+/g, ' ').trim();
+  return cleaned
+    .split(' ')
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word))
+    .join(' ');
+}
+
+function buildEstimatedFood(query: string): FoodAnalysis {
+  const normalized = normalizeText(query);
+  const matchedRule = FOOD_ESTIMATE_RULES.find((rule) => rule.pattern.test(normalized));
+  const values = matchedRule || { calories: 250, protein: 12, carbs: 34, fats: 9 };
+
+  return {
+    name: formatFoodQueryName(query),
+    calories: values.calories,
+    protein: values.protein,
+    carbs: values.carbs,
+    fats: values.fats,
+    description: 'Rough local estimate for one standard serving. Adjust the portion and macros if you know the exact values.',
+  };
+}
+
+export function getLocalFoodSearchResults(query: string): FoodAnalysis[] {
   const normalizedQuery = normalizeText(query);
   const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
 
   const scored = LOCAL_FOOD_LIBRARY.map((food) => {
+    const name = normalizeText(food.name);
     const haystack = [food.name, food.description, food.tags.join(" ")].map(normalizeText).join(" ");
+    const haystackWords = haystack.split(/[^a-z0-9]+/).filter(Boolean);
     let score = 0;
 
-    if (normalizeText(food.name).includes(normalizedQuery)) {
+    if (name.includes(normalizedQuery)) {
       score += 6;
     }
 
     for (const token of tokens) {
-      if (normalizeText(food.name).includes(token)) {
+      if (token.length < 2) {
+        continue;
+      }
+      if (name.includes(token)) {
         score += 3;
       } else if (haystack.includes(token)) {
+        score += 1;
+      } else if (token.length >= 4 && haystackWords.some((word) => word.startsWith(token))) {
         score += 1;
       }
     }
@@ -792,10 +838,16 @@ function getLocalFoodSearchResults(query: string): FoodAnalysis[] {
     .slice(0, 5)
     .map((entry) => entry.food);
 
-  return scored.map(({ tags: _tags, compatibleDiets: _compatibleDiets, preferredGoals: _preferredGoals, ...food }) => food);
+  const results = scored.map(({ tags: _tags, compatibleDiets: _compatibleDiets, preferredGoals: _preferredGoals, ...food }) => food);
+
+  if (results.length === 0 && normalizedQuery) {
+    return [buildEstimatedFood(query)];
+  }
+
+  return results;
 }
 
-function getLocalFoodRecommendations(
+export function getLocalFoodRecommendations(
   profile: ProfileLike,
   options: FoodRecommendationOptions = {},
 ): FoodRecommendation[] {
@@ -809,7 +861,12 @@ function getLocalFoodRecommendations(
       const goalMatch = food.preferredGoals.includes(goal) ? 4 : 0;
       const mealMatch = mealTypeTags.reduce((score, tag) => score + (food.tags.includes(tag) ? 2 : 0), 0);
       const proteinBonus = food.protein / 10;
-      return { food, score: goalMatch + mealMatch + proteinBonus };
+      const calorieFit = goal === "weight-loss"
+        ? -(food.calories - 350) / 120
+        : goal === "muscle-gain"
+          ? food.calories / 150
+          : 0;
+      return { food, score: goalMatch + mealMatch + proteinBonus + calorieFit };
     })
     .sort((a, b) => b.score - a.score || b.food.protein - a.food.protein);
 
@@ -834,29 +891,42 @@ function getLocalFoodRecommendations(
     .map(({ tags: _tags, compatibleDiets: _compatibleDiets, preferredGoals: _preferredGoals, ...food }) => food);
 }
 
-function getLocalMeditationScript(mood: string, duration: number) {
+export function getLocalMeditationScript(mood: string, duration: number) {
   const normalizedMood = normalizeText(mood);
-  if (normalizedMood.includes("stress") || normalizedMood.includes("anx")) {
-    return `For the next ${duration} minutes, slow your breath to a steady four-count inhale and six-count exhale. On every exhale, relax your jaw, shoulders, and chest, and let each breath feel slightly longer and calmer than the last.`;
+  if (normalizedMood.includes("stress") || normalizedMood.includes("anx") || normalizedMood.includes("panic")) {
+    return `For this ${duration}-minute session, use 4-6 breathing: inhale through your nose for four counts and exhale slowly for six. Rest your attention on the out-breath, relax your jaw, shoulders, and chest on every exhale, and if thoughts pull you away, gently label them "thinking" and return to the breath.`;
   }
-  if (normalizedMood.includes("tired") || normalizedMood.includes("low")) {
-    return `Use this ${duration}-minute session to reset without forcing energy. Sit tall, breathe deeply into your ribs, and with every inhale think "steady," with every exhale think "recover."`;
+  if (normalizedMood.includes("sleep") || normalizedMood.includes("insomnia") || normalizedMood.includes("bed")) {
+    return `Lie down for ${duration} minutes and try 4-7-8 breathing: inhale for four, hold for seven, exhale for eight. After each round, scan your body from toes to forehead and soften each area, letting the exhale get a little longer and the thoughts get quieter.`;
   }
-  if (normalizedMood.includes("focus") || normalizedMood.includes("work")) {
-    return `For ${duration} minutes, keep your eyes soft and your attention on one point in your breath. When your mind drifts, gently bring it back to the word "focus" and continue with smooth, quiet breathing.`;
+  if (normalizedMood.includes("tired") || normalizedMood.includes("low") || normalizedMood.includes("fatigue")) {
+    return `Use this ${duration}-minute session to reset without forcing energy. Sit tall, breathe deeply into your ribs, and repeat silently on each inhale "steady" and on each exhale "recover." When the mind wanders, come back to the next full breath.`;
   }
-  return `For the next ${duration} minutes, inhale slowly through your nose and exhale with control. Let your breathing become the only task, and use each breath to bring your body back into a calm, steady rhythm.`;
+  if (normalizedMood.includes("focus") || normalizedMood.includes("work") || normalizedMood.includes("study")) {
+    return `For ${duration} minutes, keep your eyes soft and your attention on one point of your breath. When your mind drifts, gently bring it back to the word "focus," then choose one task for the next hour and start with its smallest first step.`;
+  }
+  if (normalizedMood.includes("angry") || normalizedMood.includes("anger") || normalizedMood.includes("frustrat")) {
+    return `Sit down for ${duration} minutes with both feet on the floor and take slow, fuller breaths than feels natural. Name the feeling, notice where it sits in your body, and with each exhale let tension drop a little; after the session, write one sentence about what set it off.`;
+  }
+  if (normalizedMood.includes("grat") || normalizedMood.includes("happy") || normalizedMood.includes("calm")) {
+    return `For ${duration} minutes, breathe naturally and bring to mind three specific things that went well today, however small. Picture each one clearly and notice how it feels in your chest before you move on to the next.`;
+  }
+  if (normalizedMood.includes("pain") || normalizedMood.includes("sore")) {
+    return `For ${duration} minutes, breathe gently and keep your attention on the areas that feel relaxed, not on the painful area. Let the breath stay slow and even; if the pain is sharp, spreading, or getting worse, stop and see a doctor.`;
+  }
+  return `For the next ${duration} minutes, inhale slowly through your nose for four counts and exhale with control for six. Let the breath be the only task, and use each round to bring your body and mind back into a calm, steady rhythm.`;
 }
 
-function getLocalNutritionStrategy(profile: ProfileLike): OptimalNutrition {
+export function getLocalNutritionStrategy(profile: ProfileLike): OptimalNutrition {
   const age = parseNumber(profile.age, 25);
   const height = parseNumber(profile.height, 170);
   const weight = parseNumber(profile.weight, 70);
   const athleteType = profile.athleteType || "general";
   const goal = profile.goal || "maintenance";
   const activityLevel = profile.activityLevel || "moderate";
+  const isFemale = normalizeText(profile.gender || "").startsWith("f");
 
-  const baseBmr = (10 * weight) + (6.25 * height) - (5 * age) + 5;
+  const baseBmr = (10 * weight) + (6.25 * height) - (5 * age) + (isFemale ? -161 : 5);
   const activityMultipliers: Record<string, number> = {
     sedentary: 1.2,
     moderate: 1.45,
@@ -888,10 +958,12 @@ function getLocalNutritionStrategy(profile: ProfileLike): OptimalNutrition {
     calories -= 400;
     proteinMultiplier += 0.2;
     carbsMultiplier -= 0.8;
-  } else if (goal === "performance") {
+  } else   if (goal === "performance") {
     calories += 200;
     carbsMultiplier += 0.5;
   }
+
+  calories = Math.max(calories, 1200);
 
   const protein = Math.round(weight * proteinMultiplier);
   const carbs = Math.max(120, Math.round(weight * carbsMultiplier));
@@ -907,7 +979,7 @@ function getLocalNutritionStrategy(profile: ProfileLike): OptimalNutrition {
   };
 }
 
-function getLocalTrainingStrategy(profile: ProfileLike): OptimalTraining {
+export function getLocalTrainingStrategy(profile: ProfileLike): OptimalTraining {
   const athleteType = profile.athleteType || "general";
   const goal = profile.goal || "maintenance";
   const activityLevel = profile.activityLevel || "moderate";
@@ -958,15 +1030,12 @@ function canUseExercise(exercise: LocalExerciseEntry, availableEquipment: string
 
 function getExerciseWeightSuggestion(profile: ProfileLike, exercise: LocalExerciseEntry) {
   if (exercise.requiredEquipment.includes("none")) {
-    return "0 kg";
+    return "Bodyweight";
   }
-  if (profile.goal === "muscle-gain") {
-    return "20 kg";
-  }
-  if (profile.goal === "weight-loss") {
-    return "8 kg";
-  }
-  return "12 kg";
+  const weight = parseNumber(profile.weight, 70);
+  const ratio = profile.goal === "muscle-gain" ? 0.3 : profile.goal === "weight-loss" ? 0.15 : 0.2;
+  const suggested = Math.max(2.5, Math.round((weight * ratio) / 2.5) * 2.5);
+  return `${suggested} kg`;
 }
 
 function getExerciseSetsAndReps(profile: ProfileLike) {
@@ -982,7 +1051,7 @@ function getExerciseSetsAndReps(profile: ProfileLike) {
   return { sets: 3, reps: 10 };
 }
 
-function getLocalExercisePlan(profile: ProfileLike, targetMuscle?: string): ExercisePlan {
+export function getLocalExercisePlan(profile: ProfileLike, targetMuscle?: string): ExercisePlan {
   const availableEquipment = profile.equipment && profile.equipment.length > 0 ? profile.equipment : ["none"];
   const athleteType = profile.athleteType || "general";
   const normalizedTarget = targetMuscle ? normalizeText(targetMuscle) : "";
@@ -1031,72 +1100,198 @@ function getLocalExercisePlan(profile: ProfileLike, targetMuscle?: string): Exer
   };
 }
 
-function getLocalWellnessInsight(profile: ProfileLike, logs: any[], exercises: any[], steps: number) {
+export function getLocalWellnessInsight(profile: ProfileLike, logs: any[], exercises: any[], steps: number) {
   const stepGoal = profile.dailyStepGoal || 10000;
   const proteinGoal = profile.dailyProteinGoal || 140;
+  const calorieGoal = profile.dailyCalorieGoal || 2200;
   const totalProtein = logs.reduce((sum, log) => sum + (Number(log.protein) || 0), 0);
+  const totalCalories = logs.reduce((sum, log) => sum + (Number(log.calories) || 0), 0);
   const workoutCount = exercises.length;
+  const goalLabel = getGoalLabel(profile.goal);
+  const nextMeal = getLocalFoodRecommendations(profile)[0]?.name || "a protein-rich meal";
+  const notes: string[] = [];
 
-  if (steps < stepGoal * 0.6) {
-    return `You are still below today's movement target, so a short walk later would raise your recovery score without adding much fatigue. Keep protein moving toward ${proteinGoal}g so the rest of the day supports your ${getGoalLabel(profile.goal)} goal.`;
+  if (logs.length === 0) {
+    notes.push(`Nothing is logged yet today, so start with your next meal and keep protein moving toward ${proteinGoal}g.`);
+  } else if (totalProtein < proteinGoal * 0.7) {
+    notes.push(`Protein is at about ${Math.round(totalProtein)}g of ${proteinGoal}g, so add ${nextMeal} or a protein shake to catch up.`);
+  } else if (totalProtein >= proteinGoal) {
+    notes.push(`Protein is already at ${Math.round(totalProtein)}g, which hits your ${proteinGoal}g target and protects recovery.`);
+  } else {
+    notes.push(`Protein is at ${Math.round(totalProtein)}g of ${proteinGoal}g, and a little more at your next meal will close the gap.`);
   }
-  if (totalProtein < proteinGoal * 0.7) {
-    return `Your movement is on track, but protein intake looks light for your goal. Add one more protein-focused meal or shake so recovery keeps up with today's workload.`;
+
+  if (logs.length > 0 && totalCalories < calorieGoal * 0.6) {
+    notes.push(`Calories are well below your ${calorieGoal} kcal target, so leave room for a full balanced meal instead of undereating.`);
+  } else if (logs.length > 0 && totalCalories > calorieGoal * 1.1) {
+    notes.push(`Calories are above your ${calorieGoal} kcal target, so keep the next meal lean with vegetables and protein.`);
   }
+
+  if (steps >= stepGoal) {
+    notes.push(`You have already passed your ${stepGoal.toLocaleString()} step goal, which makes this a strong movement day.`);
+  } else if (steps < stepGoal * 0.6) {
+    const stepsLeft = stepGoal - steps;
+    notes.push(`Movement is still light at ${steps.toLocaleString()} of ${stepGoal.toLocaleString()} steps, so two easy walks later can close about ${Math.min(stepsLeft, 2000).toLocaleString()} of the gap.`);
+  } else {
+    notes.push(`Steps are at ${steps.toLocaleString()}, so one short walk later will finish the ${stepGoal.toLocaleString()} target.`);
+  }
+
   if (workoutCount === 0) {
-    return `Nutrition and movement are building well today. If energy allows, a short training session or mobility block would round out the day nicely.`;
+    notes.push(`No workout is logged yet, so a short mobility block or a 20-minute strength session would round out the day for your ${goalLabel} goal.`);
+  } else {
+    notes.push(`${workoutCount} workout${workoutCount > 1 ? "s" : ""} logged, so focus on hydration and a calm wind-down tonight for recovery.`);
   }
-  return `Today's habits are lining up well with your goal. Stay consistent with hydration, finish the day strong on protein, and use a calm recovery routine tonight.`;
+
+  return notes.slice(0, 3).join(" ");
 }
 
-function getLocalCoachReply(message: string, profile: ProfileLike, currentSteps = 0) {
+export function getLocalCoachReply(
+  message: string,
+  profile: ProfileLike,
+  currentSteps = 0,
+  history: CoachHistoryEntry[] = [],
+) {
   const normalized = normalizeText(message);
   const nutrition = getLocalNutritionStrategy(profile);
   const training = getLocalTrainingStrategy(profile);
-  const foodSuggestion = getLocalFoodRecommendations(profile)[0];
   const stepGoal = profile.dailyStepGoal || 10000;
+  const proteinGoal = profile.dailyProteinGoal || nutrition.protein;
+  const calorieGoal = profile.dailyCalorieGoal || nutrition.calories;
   const name = getProfileName(profile);
+  const goalLabel = getGoalLabel(profile.goal);
+  const stepsLeft = Math.max(stepGoal - currentSteps, 0);
+  const recentReplies = getRecentCoachReplies(history);
 
-  if (/protein|calorie|macro|food|eat|meal|diet/.test(normalized)) {
-    return `${name}, aim for about ${nutrition.calories} kcal with ${nutrition.protein}g protein today. A smart next meal would be ${foodSuggestion?.name || "a balanced protein-and-carb plate"} to keep recovery aligned with your ${getGoalLabel(profile.goal)} goal.`;
-  }
-  if (/step|walk|cardio|move/.test(normalized)) {
-    return `You are at ${currentSteps.toLocaleString()} steps right now, ${name}, with a target of ${stepGoal.toLocaleString()}. If you are short, split the rest into two easy walks so you raise activity without hurting recovery.`;
-  }
-  if (/sleep|stress|recover|recovery|tired|fatigue/.test(normalized)) {
-    return `Treat recovery like training today: hydrate well, keep your final meal protein-focused, and aim for a calm wind-down before bed. That will help you absorb the work from your current ${training.frequency}-day schedule.`;
-  }
-  if (/workout|training|lift|gym|exercise/.test(normalized)) {
-    return `A good structure for you is ${training.frequency} training days per week with focus on ${training.focusAreas.slice(0, 3).join(", ")}. Keep the sessions repeatable and leave enough energy for strong recovery between them.`;
+  const pick = (options: string[]) => {
+    const fresh = options.find((option) => !recentReplies.includes(sanitizeResponseText(option)));
+    return fresh || options[0];
+  };
+
+  const mealSuggestion = (mealType: MealType) =>
+    getLocalFoodRecommendations(profile, { mealType })[0]?.name || "a balanced protein-and-carb plate";
+
+  if (/^(hi|hey|hello|namaste|yo|good (morning|afternoon|evening))\b/.test(normalized)) {
+    return pick([
+      `Hey ${name}. I am running on built-in coach presets right now, so I can still help with meals, training, recovery, and steps. Ask me about one of them, or say "what should I eat next?"`,
+      `${name}, good to see you. Your targets today are about ${calorieGoal} kcal and ${proteinGoal}g protein. Tell me what you need help with and I will give you a clear next step.`,
+    ]);
   }
 
-  return `${name}, for your ${profile.athleteType || "general"} profile and ${getGoalLabel(profile.goal)} goal, keep the basics steady: hit protein, stay near your calorie target, and move toward ${stepGoal.toLocaleString()} steps. Ask about meals, workouts, or recovery and I will narrow it down.`;
+  if (/^(thanks|thank you|thx|ok|okay|cool)\b/.test(normalized)) {
+    return pick([
+      `Anytime, ${name}. Use your next meal or walk as the next easy win, and keep the rest of the day simple.`,
+      `You are welcome, ${name}. One more protein-rich meal and a short walk should keep today on track.`,
+    ]);
+  }
+
+  if (/breakfast/.test(normalized)) {
+    return `Try ${mealSuggestion("breakfast")} for breakfast. Keep it around ${Math.round(calorieGoal * 0.25)} kcal and ${Math.max(20, Math.round(proteinGoal * 0.3))}g protein so the rest of the day is easier to hit.`;
+  }
+  if (/lunch/.test(normalized)) {
+    return `For lunch, go with ${mealSuggestion("lunch")}. Aim for about ${Math.round(calorieGoal * 0.35)} kcal and ${Math.max(25, Math.round(proteinGoal * 0.35))}g protein to keep training recovery steady.`;
+  }
+  if (/dinner/.test(normalized)) {
+    return `For dinner, ${mealSuggestion("dinner")} is a strong option. Keep it lighter on fat and aim for ${Math.max(20, Math.round(proteinGoal * 0.3))}g protein so sleep quality stays high.`;
+  }
+  if (/\bsnack|sweet|craving|evening hunger/.test(normalized)) {
+    return `Pick ${mealSuggestion("snack")} when a craving hits. A protein-first snack keeps you full and protects your ${proteinGoal}g daily protein target.`;
+  }
+  if (/water|hydrat|drink|thirst/.test(normalized)) {
+    const waterGoal = Math.round((profile.dailyWaterGoal || 3000) / 100) / 10;
+    return `Aim for about ${waterGoal} L of water today, ${name}. Spread it across the day and drink a glass before each meal. That also helps recovery and appetite control.`;
+  }
+  if (/bmi|body fat|overweight|underweight|ideal weight/.test(normalized)) {
+    const { bmi, bmiCategory } = getBMIData(profile);
+    return `Your BMI from your profile is ${bmi} (${bmiCategory}), ${name}. BMI is only a rough guide, so use weight trend and training performance as your main signals while keeping around ${calorieGoal} kcal and ${proteinGoal}g protein.`;
+  }
+  if (/fast|fasting|intermittent/.test(normalized)) {
+    return `Fasting can work if it fits your routine, ${name}. Keep your full daily protein (${proteinGoal}g) inside the eating window, and drink plenty of water during the fast. If you feel dizzy or weak, eat and reassess.`;
+  }
+  if (/supplement|creatine|vitamin|whey|protein powder/.test(normalized)) {
+    return `Food first, then simple basics like whey to close your ${proteinGoal}g protein gap and creatine monohydrate at 5g daily if you tolerate it. Ask a doctor or dietitian before starting any new supplement, especially with health conditions or medication.`;
+  }
+  if (/pain|injur|hurt|sore|ache|sprain|strain/.test(normalized)) {
+    return `For mild soreness, take an easy walk, stretch gently, and keep protein high. If the pain is sharp, swelling appears, or it lasts more than a few days, stop training that area and see a doctor or physio.`;
+  }
+  if (/sleep|insomnia|wind down|bedtime/.test(normalized)) {
+    return `Protect your sleep like a workout, ${name}. Finish your last big meal 2 to 3 hours before bed, dim screens 30 minutes early, and try 5 minutes of slow breathing. Better sleep will lift recovery, appetite control, and training output.`;
+  }
+  if (/stress|anx|calm|meditat|mindful|mood/.test(normalized)) {
+    return `Take 5 minutes of slow breathing now: four counts in, six counts out, with a relaxed jaw and shoulders. If stress keeps building or affects sleep and mood for weeks, talk to a qualified professional.`;
+  }
+  if (/weight loss|fat loss|lose (weight|fat)|\bcut\b|\blean\b|deficit/.test(normalized)) {
+    return `For fat loss, stay near ${calorieGoal} kcal with about ${proteinGoal}g protein and keep the deficit gentle. Add ${stepGoal.toLocaleString()} steps most days and 2 to 3 strength sessions so you lose fat without losing muscle.`;
+  }
+  if (/muscle|bulk|gain|mass|surplus|hypertrophy/.test(normalized)) {
+    return `For muscle gain, aim for about ${calorieGoal} kcal and ${proteinGoal}g protein with a small surplus. Train ${training.frequency} days per week with progressive overload and keep the scale climbing slowly, around 0.25 to 0.5 kg per week.`;
+  }
+  if (/cardio|\brun\b|running|jog|endurance|cycle|swim/.test(normalized)) {
+    return `${name}, build cardio with 2 easy sessions plus 1 harder session each week. Keep most running or cycling easy enough to talk, and add the intensity only after easy volume feels comfortable.`;
+  }
+  if (/mobility|stretch|warm.?up|cool.?down|flexib/.test(normalized)) {
+    return `Do 5 to 8 minutes of easy movement before training and save static stretches for after. Focus on hips, hamstrings, shoulders, and ankles, and hold each stretch for 30 seconds without bouncing.`;
+  }
+  if (/step|walk|move|movement/.test(normalized)) {
+    if (stepsLeft === 0) {
+      return `You have already hit your ${stepGoal.toLocaleString()} step goal today, ${name}. Keep the evening easy and let recovery finish the job.`;
+    }
+    return `You are at ${currentSteps.toLocaleString()} steps, ${name}, with ${stepsLeft.toLocaleString()} left to reach ${stepGoal.toLocaleString()}. Split the rest into two or three easy 10-minute walks so it feels small and does not hurt recovery.`;
+  }
+  if (/protein|calorie|macro|food|eat|meal|diet|nutrition/.test(normalized)) {
+    return `Aim for about ${calorieGoal} kcal with ${proteinGoal}g protein, ${nutrition.carbs}g carbs, and ${nutrition.fats}g fats today, ${name}. A smart next meal is ${getLocalFoodRecommendations(profile)[0]?.name || "a balanced protein-and-carb plate"} to support your ${goalLabel} goal.`;
+  }
+  if (/workout|training|lift|gym|exercise|routine|plan/.test(normalized)) {
+    return `A good structure for you is ${training.frequency} training days each week focused on ${training.focusAreas.slice(0, 3).join(", ")}. Use ${training.focusAreas[0]} as the base, add a small amount of weight or reps over time, and keep 48 hours between hard sessions for the same muscle group.`;
+  }
+  if (/motivat|lazy|consisten|habit|give up|\bskip\b|procrastinat/.test(normalized)) {
+    return `Start ridiculously small, ${name}: one planned meal and a 10-minute walk today. Consistency beats perfect days, and your ${goalLabel} goal will come from repeating simple wins for weeks.`;
+  }
+
+  return pick([
+    `${name}, for your ${profile.athleteType || "general"} profile and ${goalLabel} goal, keep the basics steady: about ${calorieGoal} kcal, ${proteinGoal}g protein, and ${stepsLeft > 0 ? `${stepsLeft.toLocaleString()} more steps` : "your step goal already done"}. Ask me about meals, workouts, recovery, or sleep and I will get more specific.`,
+    `Here is your quick snapshot, ${name}: ${calorieGoal} kcal, ${proteinGoal}g protein, ${training.frequency} training days per week, and ${stepGoal.toLocaleString()} steps a day. Ask about food, training, sleep, or stress and I will give you a clear next step.`,
+  ]);
 }
 
-function getLocalProgressAnalysis(profile: ProfileLike, healthData: any[]) {
-  if (healthData.length < 2) {
+export function getLocalProgressAnalysis(profile: ProfileLike, healthData: any[]) {
+  const validWeights = healthData
+    .map((entry) => Number(entry?.weight))
+    .filter((value) => Number.isFinite(value) && value > 0);
+
+  if (validWeights.length < 2) {
     return `You need a little more logged data before trend analysis gets sharp, so focus on consistent weight and step logging this week. In the meantime, keep nutrition steady around your current ${getGoalLabel(profile.goal)} goal.`;
   }
 
-  const firstWeight = Number(healthData[0]?.weight) || 0;
-  const lastWeight = Number(healthData[healthData.length - 1]?.weight) || 0;
+  const firstWeight = validWeights[0];
+  const lastWeight = validWeights[validWeights.length - 1];
   const delta = Number((lastWeight - firstWeight).toFixed(1));
+  const absDelta = Math.abs(delta);
 
   if (profile.goal === "weight-loss") {
-    if (delta < 0) {
-      return `Your weight trend is moving in the right direction for fat loss. Keep protein high and avoid making your calorie deficit more aggressive unless progress stalls for another week.`;
+    if (delta <= -0.2) {
+      return `Your weight is down ${absDelta} kg over this window, which is a good fat-loss trend. Keep protein high and avoid making the deficit more aggressive unless progress stalls for another two weeks.`;
     }
-    return `Your scale trend looks flat for fat loss, so tighten calorie consistency and increase daily movement slightly before making major diet changes.`;
+    if (delta >= 0.2) {
+      return `Your weight is up ${delta} kg over this window, so check portion accuracy and daily movement before cutting calories harder. Keep logging every meal so the trend is real and not a single heavy day.`;
+    }
+    return `Your scale trend looks flat for fat loss, so tighten calorie consistency and add a little daily movement before making major diet changes.`;
   }
 
   if (profile.goal === "muscle-gain") {
-    if (delta > 0) {
-      return `Your bodyweight is trending upward, which supports a muscle-gain phase. Keep training performance high and hold that surplus steady instead of chasing faster scale changes.`;
+    if (delta >= 0.2) {
+      return `Your bodyweight is up ${delta} kg over this window, which supports a muscle-gain phase. Hold that surplus steady and push training performance instead of chasing faster scale changes.`;
     }
-    return `Your weight trend is fairly flat for a muscle-gain goal. A small calorie increase and one more protein-forward meal could help you move the scale without overshooting.`;
+    if (delta <= -0.2) {
+      return `Your weight is down ${absDelta} kg, which is below a muscle-gain surplus. Add about 150 to 250 kcal per day with one more protein-forward meal and keep training volume steady.`;
+    }
+    return `Your weight trend is fairly flat for a muscle-gain goal. Add about 150 to 250 kcal per day and keep protein high so the scale moves slowly without overshooting.`;
   }
 
-  return `Your recent trend looks stable, which is useful for maintenance and performance work. Keep logging consistently so you can adjust only when the data shows a real shift.`;
+  if (absDelta >= 1) {
+    return `Your weight moved ${delta > 0 ? "up" : "down"} ${absDelta} kg over this window. For a maintenance or performance goal, aim to keep changes within about 1 kg and adjust calories only if the trend keeps going the same way.`;
+  }
+
+  return `Your recent trend is stable within ${absDelta} kg, which is useful for maintenance and performance work. Keep logging consistently so you can adjust only when the data shows a real shift.`;
 }
 
 function mergeFoodSearchResults(primary: FoodAnalysis[], fallback: FoodAnalysis[]) {
@@ -1118,7 +1313,7 @@ function mergeFoodSearchResults(primary: FoodAnalysis[], fallback: FoodAnalysis[
 
 export async function analyzeFoodImage(base64Image: string): Promise<FoodAnalysis | null> {
   if (!hasAiAccess()) {
-    return null;
+    throw new Error("Photo analysis needs a valid online AI connection.");
   }
 
   try {
@@ -1422,7 +1617,7 @@ export async function getWellnessInsights(profile: ProfileLike, logs: any[], exe
 }
 
 export async function chatWithCoach(message: string, profile: ProfileLike, history: CoachHistoryEntry[], currentSteps?: number): Promise<string> {
-  const localReply = getLocalCoachReply(message, profile, currentSteps);
+  const localReply = getLocalCoachReply(message, profile, currentSteps, history);
 
   if (!hasAiAccess()) {
     return localReply;
