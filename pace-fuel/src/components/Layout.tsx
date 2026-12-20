@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Home, Utensils, Heart, BarChart3, Settings, X, LogOut, User, ChevronRight, Shield, Bell, Dumbbell, Sparkles, Loader2, KeyRound, Wifi } from 'lucide-react';
+import { Home, Utensils, Heart, BarChart3, Settings, X, LogOut, User, ChevronRight, Shield, Dumbbell, Sparkles, Loader2, KeyRound, Wifi } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { auth, signOut, db, handleFirestoreError, OperationType, doc, getDoc, updateDoc } from '../firebase';
@@ -24,6 +24,9 @@ export default function Layout({ children, user }: LayoutProps) {
   const [geminiKeyInput, setGeminiKeyInput] = useState('');
   const [geminiStatus, setGeminiStatus] = useState<string | null>(null);
   const [geminiKeySource, setGeminiKeySource] = useState(getGeminiKeySource());
+  const [fieldDrafts, setFieldDrafts] = useState<Record<string, string>>({});
+  const pendingUpdatesRef = useRef<Partial<Record<keyof UserProfile, any>>>({});
+  const saveTimerRef = useRef<number | null>(null);
   const navigate = useNavigate();
 
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
@@ -81,21 +84,72 @@ export default function Layout({ children, user }: LayoutProps) {
     setGeminiStatus('Stored Gemini key removed. The app will use bundled config or offline mode.');
   };
 
-  const updateProfileField = async (field: keyof UserProfile, value: string | number) => {
-    if (!user?.uid) return;
+  const flushProfileUpdates = useCallback(async () => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingUpdatesRef.current;
+    pendingUpdatesRef.current = {};
+    if (!user?.uid || Object.keys(pending).length === 0) return;
     setIsUpdating(true);
     try {
-      await updateDoc(doc(db, 'users', user.uid), { [field]: value });
-      setProfile(prev => prev ? { ...prev, [field]: value } : null);
+      await updateDoc(doc(db, 'users', user.uid), pending);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, 'users');
     } finally {
       setIsUpdating(false);
     }
+  }, [user?.uid]);
+
+  useEffect(() => {
+    return () => {
+      void flushProfileUpdates();
+    };
+  }, [flushProfileUpdates]);
+
+  const updateProfileField = (field: keyof UserProfile, value: string | number | string[]) => {
+    if (!user?.uid) return;
+    setProfile(prev => prev ? { ...prev, [field]: value } : prev);
+    pendingUpdatesRef.current = { ...pendingUpdatesRef.current, [field]: value };
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      void flushProfileUpdates();
+    }, 600);
+  };
+
+  const getNumberInputValue = (field: keyof UserProfile) => {
+    if (fieldDrafts[field] !== undefined) return fieldDrafts[field];
+    const value = profile?.[field];
+    return value === undefined || value === null ? '' : String(value);
+  };
+
+  const handleNumberInputChange = (
+    field: keyof UserProfile,
+    raw: string,
+    parse: (value: string) => number,
+  ) => {
+    setFieldDrafts(prev => ({ ...prev, [field]: raw }));
+    const parsed = parse(raw);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      updateProfileField(field, parsed);
+    }
+  };
+
+  const clearNumberInputDraft = (field: keyof UserProfile) => {
+    setFieldDrafts(prev => {
+      if (prev[field] === undefined) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
   };
 
   const handleAIStrategy = async () => {
     if (!profile) return;
+    await flushProfileUpdates();
     setIsCalculatingAI(true);
     try {
       const strategy = await getOptimalNutritionStrategy(profile);
@@ -157,6 +211,7 @@ export default function Layout({ children, user }: LayoutProps) {
         </div>
         <button 
           onClick={() => setIsSettingsOpen(true)}
+          aria-label="Open settings"
           className="p-2 text-stone-500 hover:bg-surface-container rounded-full transition-all flex-shrink-0"
         >
           <Settings className="w-6 h-6" />
@@ -178,7 +233,7 @@ export default function Layout({ children, user }: LayoutProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setIsSettingsOpen(false)}
+              onClick={() => { void flushProfileUpdates(); setIsSettingsOpen(false); }}
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             />
             <motion.div 
@@ -190,7 +245,8 @@ export default function Layout({ children, user }: LayoutProps) {
               <div className="flex justify-between items-center mb-8">
                 <h2 className="font-headline text-3xl font-black italic tracking-tight text-primary">Settings</h2>
                 <button 
-                  onClick={() => setIsSettingsOpen(false)}
+                  onClick={() => { void flushProfileUpdates(); setIsSettingsOpen(false); }}
+                  aria-label="Close settings"
                   className="p-2 bg-surface-container rounded-full hover:bg-surface-container-high transition-colors"
                 >
                   <X className="w-6 h-6" />
@@ -267,9 +323,11 @@ export default function Layout({ children, user }: LayoutProps) {
                         <p className="text-[10px] uppercase font-label text-outline mb-1">Age</p>
                         <input 
                           type="number" 
+                          inputMode="numeric"
                           className="w-full bg-transparent font-headline font-bold text-primary focus:outline-none"
-                          value={profile?.age || ''}
-                          onChange={(e) => updateProfileField('age', parseInt(e.target.value) || 0)}
+                          value={getNumberInputValue('age')}
+                          onChange={(e) => handleNumberInputChange('age', e.target.value, v => parseInt(v, 10))}
+                          onBlur={() => clearNumberInputDraft('age')}
                           disabled={isUpdating}
                         />
                       </div>
@@ -277,9 +335,11 @@ export default function Layout({ children, user }: LayoutProps) {
                         <p className="text-[10px] uppercase font-label text-outline mb-1">Step Goal</p>
                         <input 
                           type="number" 
+                          inputMode="numeric"
                           className="w-full bg-transparent font-headline font-bold text-primary focus:outline-none"
-                          value={profile?.dailyStepGoal || ''}
-                          onChange={(e) => updateProfileField('dailyStepGoal', parseInt(e.target.value) || 0)}
+                          value={getNumberInputValue('dailyStepGoal')}
+                          onChange={(e) => handleNumberInputChange('dailyStepGoal', e.target.value, v => parseInt(v, 10))}
+                          onBlur={() => clearNumberInputDraft('dailyStepGoal')}
                           disabled={isUpdating}
                         />
                       </div>
@@ -287,9 +347,11 @@ export default function Layout({ children, user }: LayoutProps) {
                         <p className="text-[10px] uppercase font-label text-outline mb-1">Height (cm)</p>
                         <input 
                           type="number" 
+                          inputMode="decimal"
                           className="w-full bg-transparent font-headline font-bold text-primary focus:outline-none"
-                          value={profile?.height || ''}
-                          onChange={(e) => updateProfileField('height', parseInt(e.target.value) || 0)}
+                          value={getNumberInputValue('height')}
+                          onChange={(e) => handleNumberInputChange('height', e.target.value, v => parseFloat(v))}
+                          onBlur={() => clearNumberInputDraft('height')}
                           disabled={isUpdating}
                         />
                       </div>
@@ -297,9 +359,11 @@ export default function Layout({ children, user }: LayoutProps) {
                         <p className="text-[10px] uppercase font-label text-outline mb-1">Weight (kg)</p>
                         <input 
                           type="number" 
+                          inputMode="decimal"
                           className="w-full bg-transparent font-headline font-bold text-primary focus:outline-none"
-                          value={profile?.weight || ''}
-                          onChange={(e) => updateProfileField('weight', parseInt(e.target.value) || 0)}
+                          value={getNumberInputValue('weight')}
+                          onChange={(e) => handleNumberInputChange('weight', e.target.value, v => parseFloat(v))}
+                          onBlur={() => clearNumberInputDraft('weight')}
                           disabled={isUpdating}
                         />
                       </div>
@@ -361,6 +425,7 @@ export default function Layout({ children, user }: LayoutProps) {
                       <input
                         type="password"
                         placeholder="Paste Gemini API key"
+                        aria-label="Gemini API key"
                         value={geminiKeyInput}
                         onChange={(e) => setGeminiKeyInput(e.target.value)}
                         className="flex-1 p-4 rounded-2xl bg-surface border border-surface-container focus:border-primary focus:ring-1 focus:ring-primary outline-none font-body text-on-surface"
@@ -368,6 +433,7 @@ export default function Layout({ children, user }: LayoutProps) {
                       <button
                         type="button"
                         onClick={handleSaveGeminiKey}
+                        aria-label="Save Gemini API key"
                         className="px-4 py-3 rounded-2xl bg-primary text-on-primary font-headline font-bold shadow-sm"
                       >
                         <KeyRound className="w-4 h-4" />
@@ -410,9 +476,11 @@ export default function Layout({ children, user }: LayoutProps) {
                       <p className="text-[10px] uppercase font-label text-outline mb-1">Calories (kcal)</p>
                       <input 
                         type="number" 
+                        inputMode="numeric"
                         className="w-full bg-transparent font-headline font-bold text-primary focus:outline-none"
-                        value={profile?.dailyCalorieGoal || ''}
-                        onChange={(e) => updateProfileField('dailyCalorieGoal', parseInt(e.target.value) || 0)}
+                        value={getNumberInputValue('dailyCalorieGoal')}
+                        onChange={(e) => handleNumberInputChange('dailyCalorieGoal', e.target.value, v => parseInt(v, 10))}
+                        onBlur={() => clearNumberInputDraft('dailyCalorieGoal')}
                         disabled={isUpdating}
                       />
                     </div>
@@ -420,9 +488,11 @@ export default function Layout({ children, user }: LayoutProps) {
                       <p className="text-[10px] uppercase font-label text-outline mb-1">Protein (g)</p>
                       <input 
                         type="number" 
+                        inputMode="numeric"
                         className="w-full bg-transparent font-headline font-bold text-primary focus:outline-none"
-                        value={profile?.dailyProteinGoal || ''}
-                        onChange={(e) => updateProfileField('dailyProteinGoal', parseInt(e.target.value) || 0)}
+                        value={getNumberInputValue('dailyProteinGoal')}
+                        onChange={(e) => handleNumberInputChange('dailyProteinGoal', e.target.value, v => parseInt(v, 10))}
+                        onBlur={() => clearNumberInputDraft('dailyProteinGoal')}
                         disabled={isUpdating}
                       />
                     </div>
@@ -430,9 +500,11 @@ export default function Layout({ children, user }: LayoutProps) {
                       <p className="text-[10px] uppercase font-label text-outline mb-1">Carbs (g)</p>
                       <input 
                         type="number" 
+                        inputMode="numeric"
                         className="w-full bg-transparent font-headline font-bold text-primary focus:outline-none"
-                        value={profile?.dailyCarbsGoal || ''}
-                        onChange={(e) => updateProfileField('dailyCarbsGoal', parseInt(e.target.value) || 0)}
+                        value={getNumberInputValue('dailyCarbsGoal')}
+                        onChange={(e) => handleNumberInputChange('dailyCarbsGoal', e.target.value, v => parseInt(v, 10))}
+                        onBlur={() => clearNumberInputDraft('dailyCarbsGoal')}
                         disabled={isUpdating}
                       />
                     </div>
@@ -440,9 +512,11 @@ export default function Layout({ children, user }: LayoutProps) {
                       <p className="text-[10px] uppercase font-label text-outline mb-1">Fats (g)</p>
                       <input 
                         type="number" 
+                        inputMode="numeric"
                         className="w-full bg-transparent font-headline font-bold text-primary focus:outline-none"
-                        value={profile?.dailyFatsGoal || ''}
-                        onChange={(e) => updateProfileField('dailyFatsGoal', parseInt(e.target.value) || 0)}
+                        value={getNumberInputValue('dailyFatsGoal')}
+                        onChange={(e) => handleNumberInputChange('dailyFatsGoal', e.target.value, v => parseInt(v, 10))}
+                        onBlur={() => clearNumberInputDraft('dailyFatsGoal')}
                         disabled={isUpdating}
                       />
                     </div>
@@ -467,16 +541,10 @@ export default function Layout({ children, user }: LayoutProps) {
                     <span className="font-label text-[10px] uppercase tracking-widest font-bold">Account & Security</span>
                   </div>
                   <div className="space-y-3">
-                    <button className="w-full p-4 bg-surface-container-low rounded-2xl border border-surface-container flex items-center justify-between group">
-                      <div className="flex items-center gap-3">
-                        <Bell className="w-5 h-5 text-outline" />
-                        <span className="font-body font-medium">Notifications</span>
-                      </div>
-                      <ChevronRight className="w-5 h-5 text-outline group-hover:translate-x-1 transition-transform" />
-                    </button>
                     <button 
                       onClick={() => {
-                        signOut(auth);
+                        void flushProfileUpdates();
+                        void signOut(auth);
                         setIsSettingsOpen(false);
                       }}
                       className="w-full p-4 bg-red-500/10 rounded-2xl border border-red-500/20 flex items-center justify-between group"

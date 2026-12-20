@@ -269,7 +269,7 @@ export default function AddFood() {
             onChange={(event) => setSearchQuery(event.target.value)}
           />
           <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-2">
-            <label className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-surface-container bg-surface transition-colors hover:border-primary/30">
+            <label className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-surface-container bg-surface transition-colors hover:border-primary/30" aria-label="Analyze a food photo">
               <Camera className="h-5 w-5 text-primary" />
               <input
                 type="file"
@@ -362,6 +362,7 @@ export default function AddFood() {
               <button
                 type="button"
                 onClick={() => setAnalyzedFood(null)}
+                aria-label="Dismiss analyzed food"
                 className="absolute right-4 top-4 rounded-full bg-surface-container p-2 text-outline transition-colors hover:text-primary"
               >
                 <X className="h-4 w-4" />

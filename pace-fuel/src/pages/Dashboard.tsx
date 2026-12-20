@@ -10,6 +10,7 @@ import { filterEntriesForToday, sortEntriesByTimestamp } from '../lib/logUtils';
 
 export default function Dashboard() {
   const [logs, setLogs] = useState<FoodLogEntry[]>([]);
+  const [todayLogs, setTodayLogs] = useState<FoodLogEntry[]>([]);
   const [water, setWater] = useState(0);
   const [mind, setMind] = useState(0);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -44,6 +45,7 @@ export default function Dashboard() {
     const unsubFood = onSnapshot(foodQ, (snapshot) => {
       const data = sortEntriesByTimestamp(snapshot.docs.map(doc => doc.data() as FoodLogEntry));
       const todayFoodLogs = filterEntriesForToday(data);
+      setTodayLogs(todayFoodLogs);
       setLogs(data.slice(0, 5));
       setCalories(todayFoodLogs.reduce((acc, l) => acc + l.calories, 0));
       setProtein(todayFoodLogs.reduce((acc, l) => acc + l.protein, 0));
@@ -129,9 +131,12 @@ export default function Dashboard() {
   const fetchInsight = async () => {
     if (!profile) return;
     setIsLoadingInsight(true);
-    const insight = await getWellnessInsights(profile, logs, exercises, steps);
-    setAiInsight(insight);
-    setIsLoadingInsight(false);
+    try {
+      const insight = await getWellnessInsights(profile, todayLogs, exercises, steps);
+      setAiInsight(insight);
+    } finally {
+      setIsLoadingInsight(false);
+    }
   };
 
   const calorieGoal = profile?.dailyCalorieGoal || 2150;
@@ -197,11 +202,12 @@ export default function Dashboard() {
     }
   };
 
-  const handleLogSteps = async () => {
-    if (!auth.currentUser || !stepInput) return;
-    const stepsToAdd = parseInt(stepInput);
-    if (isNaN(stepsToAdd)) return;
+  const parsedSteps = parseInt(stepInput, 10);
+  const canSaveSteps = Number.isFinite(parsedSteps) && parsedSteps > 0;
 
+  const handleLogSteps = async () => {
+    if (!auth.currentUser || !canSaveSteps) return;
+    const stepsToAdd = parsedSteps;
     try {
       await addDoc(collection(db, 'stepLogs'), {
         userId: auth.currentUser.uid,
@@ -421,7 +427,8 @@ export default function Dashboard() {
               </button>
               <button 
                 onClick={handleLogSteps}
-                className="flex-1 py-4 bg-primary text-on-primary rounded-2xl font-headline font-bold shadow-lg shadow-primary/20"
+                disabled={!canSaveSteps}
+                className="flex-1 py-4 bg-primary text-on-primary rounded-2xl font-headline font-bold shadow-lg shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Save
               </button>
@@ -450,9 +457,9 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-1 gap-6">
           {[
-            { label: 'Protein', current: logs.reduce((acc, l) => acc + l.protein, 0), goal: profile?.dailyProteinGoal || 1, color: 'bg-blue-500', unit: 'g' },
-            { label: 'Carbs', current: logs.reduce((acc, l) => acc + l.carbs, 0), goal: profile?.dailyCarbsGoal || 1, color: 'bg-yellow-500', unit: 'g' },
-            { label: 'Fats', current: logs.reduce((acc, l) => acc + l.fats, 0), goal: profile?.dailyFatsGoal || 1, color: 'bg-red-500', unit: 'g' }
+            { label: 'Protein', current: protein, goal: profile?.dailyProteinGoal || 1, color: 'bg-blue-500', unit: 'g' },
+            { label: 'Carbs', current: carbs, goal: profile?.dailyCarbsGoal || 1, color: 'bg-yellow-500', unit: 'g' },
+            { label: 'Fats', current: fats, goal: profile?.dailyFatsGoal || 1, color: 'bg-red-500', unit: 'g' }
           ].map((macro) => (
             <div key={macro.label} className="space-y-2">
               <div className="flex justify-between items-end">

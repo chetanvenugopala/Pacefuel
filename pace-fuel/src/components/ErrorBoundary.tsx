@@ -10,12 +10,15 @@ interface State {
 }
 
 export default class ErrorBoundary extends React.Component<Props, State> {
+  state: State = {
+    hasError: false,
+    error: null,
+  };
+  props: Props;
+
   constructor(props: Props) {
     super(props);
-    (this as any).state = {
-      hasError: false,
-      error: null
-    };
+    this.props = props;
   }
 
   public static getDerivedStateFromError(error: Error): State {
@@ -27,8 +30,8 @@ export default class ErrorBoundary extends React.Component<Props, State> {
   }
 
   public render() {
-    const { hasError, error } = (this as any).state;
-    const { children } = (this as any).props;
+    const { hasError, error } = this.state;
+    const { children } = this.props;
 
     if (hasError) {
       return (
@@ -38,7 +41,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
           <pre className="text-xs bg-surface-container p-4 rounded-lg overflow-auto max-w-full text-left">
             {error?.message}
           </pre>
-          <button 
+          <button
             onClick={() => window.location.reload()}
             className="mt-8 px-6 py-2 bg-primary text-on-primary rounded-full font-bold"
           >

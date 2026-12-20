@@ -355,6 +355,7 @@ export default function Login() {
                     <input
                       type="password"
                       placeholder="Paste Gemini API key"
+                      aria-label="Gemini API key"
                       value={geminiKeyInput}
                       onChange={(e) => setGeminiKeyInput(e.target.value)}
                       className="flex-1 px-3.5 py-2.5 rounded-xl bg-surface border border-surface-container focus:border-primary focus:ring-1 focus:ring-primary outline-none font-body text-xs text-on-surface"
@@ -362,6 +363,7 @@ export default function Login() {
                     <button
                       type="button"
                       onClick={handleSaveGeminiKey}
+                      aria-label="Save Gemini API key"
                       className="px-3.5 py-2.5 rounded-xl bg-primary text-on-primary font-headline font-bold shadow-sm"
                     >
                       <KeyRound className="w-4 h-4" />
