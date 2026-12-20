@@ -39,7 +39,7 @@ const APP_PRELOADERS = [
 
 const MIN_BOOT_SCREEN_MS = 250;
 const AUTH_RESOLUTION_TIMEOUT_MS = 2500;
-const PROFILE_CHECK_TIMEOUT_MS = 1800;
+const PROFILE_CHECK_TIMEOUT_MS = 700;
 
 function schedulePrefetch(importers: Array<() => Promise<unknown>>) {
   if (typeof window === 'undefined') {
@@ -204,6 +204,24 @@ export default function App() {
     }
 
     return schedulePrefetch(APP_PRELOADERS);
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    const handleProfileSaved = (event: Event) => {
+      const detail = (event as CustomEvent<{ uid?: string }>).detail;
+      if (detail?.uid !== user.uid) {
+        return;
+      }
+      window.localStorage.setItem(`pacefuel_has_profile_${user.uid}`, 'true');
+      setHasProfile(true);
+    };
+
+    window.addEventListener('pacefuel:profile-saved', handleProfileSaved);
+    return () => window.removeEventListener('pacefuel:profile-saved', handleProfileSaved);
   }, [user]);
 
   if (loading || !minimumBootElapsed) {

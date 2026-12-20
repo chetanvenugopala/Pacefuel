@@ -214,14 +214,15 @@ export default function ProfileSetup() {
   };
 
   const handleSubmit = async () => {
-    if (!auth.currentUser) return;
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
     setIsSubmitting(true);
 
     const profile = {
-      uid: auth.currentUser.uid,
-      email: auth.currentUser.email,
-      displayName: auth.currentUser.displayName,
-      photoURL: auth.currentUser.photoURL,
+      uid: currentUser.uid,
+      email: currentUser.email,
+      displayName: currentUser.displayName,
+      photoURL: currentUser.photoURL,
       athleteType: formData.athleteType,
       dietPreference: formData.dietPreference,
       goal: formData.goal,
@@ -255,8 +256,12 @@ export default function ProfileSetup() {
 
     try {
       setError(null);
-      await setDoc(doc(db, 'users', auth.currentUser.uid), profile);
-      navigate('/');
+      await setDoc(doc(db, 'users', currentUser.uid), profile);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(`pacefuel_has_profile_${currentUser.uid}`, 'true');
+        window.dispatchEvent(new CustomEvent('pacefuel:profile-saved', { detail: { uid: currentUser.uid } }));
+      }
+      navigate('/', { replace: true });
     } catch (err) {
       try {
         handleFirestoreError(err, OperationType.CREATE, 'users');

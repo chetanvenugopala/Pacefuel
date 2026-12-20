@@ -84,6 +84,13 @@ export default function Login() {
     }
   };
 
+  const setCachedProfileFlag = (uid: string | undefined, exists: boolean) => {
+    if (!uid || typeof window === 'undefined') {
+      return;
+    }
+    window.localStorage.setItem(`pacefuel_has_profile_${uid}`, String(exists));
+  };
+
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
@@ -95,6 +102,7 @@ export default function Login() {
       setIsLoading(true);
       if (isSignUp) {
         await createUserWithEmailAndPassword(auth, email, password);
+        setCachedProfileFlag(auth.currentUser?.uid, false);
       } else {
         await signInWithEmailAndPassword(auth, email, password);
       }
@@ -111,6 +119,13 @@ export default function Login() {
       setError(null);
       setIsLoading(true);
       await signInAnonymously(auth);
+      const guestUid = auth.currentUser?.uid;
+      if (guestUid && typeof window !== 'undefined') {
+        const cacheKey = `pacefuel_has_profile_${guestUid}`;
+        if (window.localStorage.getItem(cacheKey) === null) {
+          setCachedProfileFlag(guestUid, false);
+        }
+      }
     } catch (error: any) {
       console.error("Guest login failed:", error);
       setError(getAuthErrorMessage(error, "Failed to sign in as guest."));
@@ -124,6 +139,7 @@ export default function Login() {
       setError(null);
       setIsLoading(true);
       await signInWithLocalDemo(true);
+      setCachedProfileFlag(auth.currentUser?.uid, true);
     } catch (error: any) {
       console.error("Demo login failed:", error);
       setError(error?.message || "Failed to launch demo mode.");
